@@ -6,7 +6,6 @@
 
 class AHandheldWorldActor;
 class APlayerController;
-enum class EMiniStyle : uint8;
 
 /** How the miniature is being used. */
 enum class EMiniState : uint8
@@ -27,7 +26,6 @@ private:
 	UWorld* FindPlayableWorld() const;
 	void RebuildNow(UWorld* World);
 	void SetState(EMiniState NewState, APlayerController* PC);
-	EMiniStyle ChooseStyle() const;
 	float UpdateBump(APlayerController* PC, float DeltaTime);
 	void GiveTool(APlayerController* PC);
 
@@ -42,10 +40,10 @@ private:
 	EMiniState State = EMiniState::NotHeld;
 	bool bForced = false;        // held via debug key/command rather than by equipping the tool
 	bool bGranted = false;       // the tool item was handed to the player this world
-	int32 LastStylePress = 0;
+	float ZoomTarget = 1.f, ZoomMul = 1.f; // scroll / +- zoom of the radius shown
+	int32 SavedHotbar = -1;
 	int32 LastUsePress = 0;      // copy of AHandheldTool::UsePressCount
 	int32 BaseDesign = 0;    // globe base design, F10 cycles
-	int32 StyleOverride = 0; // 0 auto, 1 globe, 2 hologram (F9 cycles)
 
 	// Navigation (in use)
 	FVector NavCenter = FVector::ZeroVector;

@@ -16,6 +16,7 @@
 #include "FGBuildableSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FGCharacterPlayer.h"
+#include "FGPlayerController.h"
 #include "FGInventoryComponent.h"
 #include "HandheldTool.h"
 #include "FGItemPickup_Spawnable.h"
@@ -26,7 +27,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogMiniWorldModule, Log, All);
 static TAutoConsoleVariable<float> CVarRadiusMetres(TEXT("miniworld.radius"), 1000.f, TEXT("Radius of the miniature in metres."));
 static TAutoConsoleVariable<float> CVarScale(TEXT("miniworld.scale"), 2500.f, TEXT("Miniature scale as 1:N."));
 static TAutoConsoleVariable<float> CVarMinSize(TEXT("miniworld.minsize"), 0.4f, TEXT("Hide anything whose miniature bounding diameter is below this (cm)."));
-static TAutoConsoleVariable<float> CVarRefresh(TEXT("miniworld.refresh"), 0.5f, TEXT("Seconds between picture updates while held (hologram glitchiness comes free at low rates)."));
+static TAutoConsoleVariable<float> CVarRefresh(TEXT("miniworld.refresh"), 0.5f, TEXT("Seconds between picture updates while held."));
 static TAutoConsoleVariable<float> CVarNavSpeed(TEXT("miniworld.navspeed"), 0.8f, TEXT("Navigation speed in radii per second while in use."));
 static TAutoConsoleVariable<float> CVarMouseTilt(TEXT("miniworld.mousetilt"), 0.35f, TEXT("Degrees of tilt per mouse count (negative inverts)."));
 static TAutoConsoleVariable<float> CVarTiltSign(TEXT("miniworld.tiltsign"), 1.f, TEXT("Flip to -1 if the tilt goes the wrong way."));
@@ -36,7 +37,6 @@ static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 1, TEXT("1
 static TAutoConsoleVariable<FString> CVarKeyHeld(TEXT("miniworld.key_held"), TEXT("F7"), TEXT("Key that holds/stows the miniature."));
 static TAutoConsoleVariable<FString> CVarKeyUse(TEXT("miniworld.key_use"), TEXT("F8"), TEXT("Key that starts/stops using (navigating) it."));
 static TAutoConsoleVariable<FString> CVarKeyBase(TEXT("miniworld.key_base"), TEXT("F10"), TEXT("Key that cycles the globe base design."));
-static TAutoConsoleVariable<FString> CVarKeyStyle(TEXT("miniworld.key_style"), TEXT("F9"), TEXT("Key that cycles style: auto, globe, hologram."));
 
 namespace
 {
@@ -75,13 +75,6 @@ void FHandheldWorldModule::StartupModule()
 			APlayerController* PC = W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr;
 			SetState(State == EMiniState::InUse ? EMiniState::Held : EMiniState::InUse, PC);
 		})));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.style"), TEXT("Cycle style: auto, globe, hologram."),
-		FConsoleCommandDelegate::CreateLambda([this]()
-		{
-			StyleOverride = (StyleOverride + 1) % 3;
-			MWM_LOG("style override = %d (0 auto, 1 globe, 2 hologram)", StyleOverride);
-			RebuildNow(FindPlayableWorld());
-		})));
 }
 
 void FHandheldWorldModule::ShutdownModule()
@@ -111,22 +104,6 @@ UWorld* FHandheldWorldModule::FindPlayableWorld() const
 		}
 	}
 	return nullptr;
-}
-
-EMiniStyle FHandheldWorldModule::ChooseStyle() const
-{
-	if (StyleOverride == 1) return EMiniStyle::Globe;
-	if (StyleOverride == 2) return EMiniStyle::Hologram;
-
-	// Auto: a snow globe where and when it is winter, a hologram otherwise.
-	static const TSet<FString> Southern = { TEXT("AU"), TEXT("NZ"), TEXT("ZA"), TEXT("AR"), TEXT("CL"), TEXT("BR"), TEXT("UY"),
-		TEXT("PY"), TEXT("BO"), TEXT("PE"), TEXT("MZ"), TEXT("ZW"), TEXT("BW"), TEXT("NA"), TEXT("MG"), TEXT("FJ") };
-	const FString Region = FInternationalization::Get().GetCurrentCulture()->GetRegion();
-	const int32 Month = FDateTime::Now().GetMonth();
-	const bool bSouth = Southern.Contains(Region);
-	const bool bWinter = bSouth ? (Month >= 6 && Month <= 8) : (Month == 12 || Month <= 2);
-	const bool bFicsmas = Month == 12 || (Month == 1 && FDateTime::Now().GetDay() <= 3); // the FICSMAS event
-	return (bWinter || bFicsmas) ? EMiniStyle::Globe : EMiniStyle::Hologram;
 }
 
 void FHandheldWorldModule::RebuildNow(UWorld* World)
@@ -163,8 +140,8 @@ void FHandheldWorldModule::RebuildNow(UWorld* World)
 		ObsViewYaw = VR.Yaw;
 	}
 	A->Rebuild(World, NavCenter, CVarRadiusMetres.GetValueOnGameThread() * 100.f,
-		1.f / FMath::Max(CVarScale.GetValueOnGameThread(), 1.f), CVarMinSize.GetValueOnGameThread(), Pawn, ChooseStyle(),
-		ObsViewYaw + SmYaw, SmPitch);
+		1.f / FMath::Max(CVarScale.GetValueOnGameThread(), 1.f), CVarMinSize.GetValueOnGameThread(), Pawn,
+		ObsViewYaw + SmYaw, SmPitch, ZoomMul);
 	LastBuildCenter = NavCenter;
 	LastRebuildAt = FPlatformTime::Seconds();
 }
@@ -202,6 +179,8 @@ void FHandheldWorldModule::SetState(EMiniState NewState, APlayerController* PC)
 		PC->SetIgnoreLookInput(true);
 		GlobeYaw = 0.f;
 		UserTilt = 0.f;
+		ZoomTarget = 1.f;
+		SavedHotbar = Cast<AFGPlayerController>(PC) ? Cast<AFGPlayerController>(PC)->GetCurrentHotbarIndex() : -1;
 		if (Pawn)
 		{
 			NavCenter = Pawn->GetActorLocation();
@@ -308,7 +287,6 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		bForced = false;
 		bGranted = false;
 		LastUsePress = AHandheldTool::UsePressCount;
-		LastStylePress = AHandheldTool::StylePressCount;
 		MiniActor.Reset();
 		bHavePrev = false;
 		MWM_LOG("playable world detected: %s", *World->GetName());
@@ -351,17 +329,7 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		}
 	}
 
-	if (AHandheldTool::StylePressCount != LastStylePress)
-	{
-		LastStylePress = AHandheldTool::StylePressCount;
-		if (bToolEquipped)
-		{
-			StyleOverride = ChooseStyle() == EMiniStyle::Globe ? 2 : 1;
-			RebuildNow(World);
-		}
-	}
-
-	// Debug keys. F9 (style) always works; F7/F8 only with miniworld.debugkeys 1.
+	// Debug keys. F7/F8 only with miniworld.debugkeys 1.
 	if (CVarDebugKeys.GetValueOnGameThread() != 0)
 	{
 		if (Pressed(PC, CVarKeyHeld.GetValueOnGameThread()))
@@ -383,15 +351,6 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 			RebuildNow(World);
 		}
 	}
-	if (Pressed(PC, CVarKeyStyle.GetValueOnGameThread()))
-	{
-		StyleOverride = (StyleOverride + 1) % 3;
-		MWM_LOG("style override = %d (0 auto, 1 globe, 2 hologram)", StyleOverride);
-		if (State != EMiniState::NotHeld)
-		{
-			RebuildNow(World);
-		}
-	}
 
 	AHandheldWorldActor* A = MiniActor.Get();
 	if (State == EMiniState::NotHeld || !A)
@@ -405,9 +364,11 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 	PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 	float NavBump = 0.f;
 
+	ZoomMul = FMath::FInterpTo(ZoomMul, State == EMiniState::InUse ? ZoomTarget : 1.f, DeltaTime, 8.f);
+	const bool bZooming = FMath::Abs(ZoomMul - ZoomTarget) > 0.002f && State == EMiniState::InUse;
 	const bool bUseNow = State == EMiniState::InUse;
 	const float TargetYaw = bUseNow ? GlobeYaw : 0.f;
-	const float TargetPitch = bUseNow ? 28.f - UserTilt : (ChooseStyle() == EMiniStyle::Hologram ? 89.f : 8.f);
+	const float TargetPitch = bUseNow ? 28.f - UserTilt : 8.f;
 	if (!bObsInit)
 	{
 		SmYaw = TargetYaw;
@@ -440,6 +401,19 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		if (PC->IsInputKeyDown(EKeys::A)) In.X -= 1.f;
 		float MX = 0.f, MY = 0.f;
 		PC->GetInputMouseDelta(MX, MY);
+		float Key = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+		if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Key += 1.f;
+		if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Key -= 1.f;
+		if (PC->IsInputKeyDown(EKeys::Equals) || PC->IsInputKeyDown(EKeys::Add)) Key += 6.f * DeltaTime;
+		if (PC->IsInputKeyDown(EKeys::Hyphen) || PC->IsInputKeyDown(EKeys::Subtract)) Key -= 6.f * DeltaTime;
+		ZoomTarget = FMath::Clamp(ZoomTarget * FMath::Pow(0.85f, Key), 0.25f, 3.f);
+		if (AFGPlayerController* FGPC = Cast<AFGPlayerController>(PC))
+		{
+			if (SavedHotbar >= 0 && FGPC->GetCurrentHotbarIndex() != SavedHotbar)
+			{
+				FGPC->SetHotbarIndex(SavedHotbar);
+			}
+		}
 
 		GlobeYaw += MX * 0.3f;
 		UserTilt = FMath::Clamp(UserTilt + MY * CVarMouseTilt.GetValueOnGameThread(), -60.f, 25.f);
@@ -449,29 +423,22 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 			const float Heading = FMath::DegreesToRadians(ViewRot.Yaw + GlobeYaw);
 			const FVector Fwd(FMath::Cos(Heading), FMath::Sin(Heading), 0.f);
 			const FVector Right(-Fwd.Y, Fwd.X, 0.f);
-			NavCenter += (Fwd * In.Y + Right * In.X).GetSafeNormal() * Radius * CVarNavSpeed.GetValueOnGameThread() * DeltaTime;
+			NavCenter += (Fwd * In.Y + Right * In.X).GetSafeNormal() * Radius * ZoomMul * CVarNavSpeed.GetValueOnGameThread() * DeltaTime;
 		}
 		NavBump = FMath::Clamp(In.Size() * 0.7f + (FMath::Abs(MX) + FMath::Abs(MY)) * 0.15f, 0.f, 1.f);
 
-		const bool bChanging = !In.IsNearlyZero() || FMath::Abs(MX) + FMath::Abs(MY) > 0.f || bObsMoving;
+		const bool bChanging = !In.IsNearlyZero() || FMath::Abs(MX) + FMath::Abs(MY) > 0.f || bObsMoving || bZooming;
 		if (Now - LastRebuildAt > (bChanging ? 0.f : 0.1)) // full-rate picture while navigating
 		{
 			RebuildNow(World);
 		}
 	}
 
-	// Pose offsets are camera-relative (cm). Tilt 90 = the map faces the eye, 0 = edge-on.
+	// Pose offsets are camera-relative (cm). Tilt 0 = the globe faces the eye.
 	float TDist = 50.f, TRight = 20.f, TUp = -20.f, TScale = 0.30f, TTilt = -15.f;
 	if (State == EMiniState::InUse || Now < ExitHoldUntil)
 	{
-		if (ChooseStyle() == EMiniStyle::Globe)
-		{
-			TDist = 95.f; TRight = 0.f; TUp = -2.f; TScale = 1.15f; TTilt = 0.f;
-		}
-		else
-		{
-			TDist = 70.f; TRight = 0.f; TUp = 0.f; TScale = 1.0f; TTilt = 0.f;
-		}
+		TDist = 95.f; TRight = 0.f; TUp = -2.f; TScale = 1.15f; TTilt = 0.f;
 	}
 	if (!bPoseInit)
 	{
@@ -523,9 +490,9 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 			}
 		}
 	}
-	if (A->GetGlitchLevel() > 0.05f)
+	if (Pawn)
 	{
-		Loc += FMath::VRand() * A->GetGlitchLevel() * 1.5f * PoseScale; // static jolts: the hologram shudders
+		Loc += Pawn->GetVelocity() * DeltaTime; // the sampled pose is a frame old; lead by one frame of travel
 	}
 	// Map "up" on screen = the direction you are facing (turned by the globe spin while navigating).
 	const FQuat Tilt = FRotator(PoseTilt * CVarTiltSign.GetValueOnGameThread(), 0.f, 0.f).Quaternion();

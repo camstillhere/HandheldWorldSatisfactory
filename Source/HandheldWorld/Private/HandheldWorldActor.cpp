@@ -125,22 +125,19 @@ void AHandheldWorldActor::RespawnFlake(int32 i, const FVector& Down)
 	FlakeRest[i] = -1.f;
 }
 
-void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float /*MinMiniSize*/, const APawn* Player, EMiniStyle Style, float ObsYawDeg, float ObsPitchDeg)
+void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float /*MinMiniSize*/, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom)
 {
 	if (!World)
 	{
 		return;
 	}
 	const double T0 = FPlatformTime::Seconds();
-	CurrentStyle = Style;
 	MiniRadius = Radius * Scale;
-	const bool bGlobe = Style == EMiniStyle::Globe;
 
 	if (!ViewMat)
 	{
 		ViewMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniView.M_MiniView"));
 		ColoredMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniColored.M_MiniColored"));
-		HoloMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniHolo.M_MiniHolo"));
 		BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniBase.M_MiniBase"));
 		SnowMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniSnow.M_MiniSnow"));
 		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniGlass.M_MiniGlass"));
@@ -157,12 +154,6 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 			ViewMID->SetTextureParameterValue(TEXT("View"), ViewRT);
 			ViewMID->SetScalarParameterValue(TEXT("Level"), -1.0e7f);
 			ViewMID->SetScalarParameterValue(TEXT("Brightness"), 1.f);
-			ViewMID->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.1f, 0.65f, 1.f)); // build gun hologram blue
-		}
-		if (HoloMat)
-		{
-			MarkerHoloMID = UMaterialInstanceDynamic::Create(HoloMat, this);
-			MarkerHoloMID->SetVectorParameterValue(TEXT("Tint"), FLinearColor(3.f, 1.3f, 0.15f)); // the game's orange
 		}
 
 		UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -176,15 +167,15 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 		BaseComp->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
 		MarkerComp->SetStaticMesh(Cube);
 		SnowComp->SetStaticMesh(Ball ? Ball : Cube);
-		MW_LOG("assets: view=%s colored=%s holo=%s glass=%s | plane=%s cube=%s", ViewMat ? TEXT("ok") : TEXT("MISSING"),
-			ColoredMat ? TEXT("ok") : TEXT("MISSING"), HoloMat ? TEXT("ok") : TEXT("MISSING"), GlassMat ? TEXT("ok") : TEXT("MISSING"),
+		MW_LOG("assets: view=%s colored=%s glass=%s | plane=%s cube=%s", ViewMat ? TEXT("ok") : TEXT("MISSING"),
+			ColoredMat ? TEXT("ok") : TEXT("MISSING"), GlassMat ? TEXT("ok") : TEXT("MISSING"),
 			Plane ? TEXT("ok") : TEXT("MISSING"), Cube ? TEXT("ok") : TEXT("MISSING"));
 	}
 
 	const float Yaw = FMath::DegreesToRadians(ObsYawDeg);
 	const float Pitch = FMath::DegreesToRadians(FMath::Clamp(ObsPitchDeg, 3.f, 89.f));
 	const FVector Ahead(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.f);
-	const float Dist = Radius * ObserverDistanceFactor;
+	const float Dist = Radius * ObserverDistanceFactor * Zoom;
 	const FVector ObsPos = Center - Ahead * (FMath::Cos(Pitch) * Dist) + FVector(0.f, 0.f, FMath::Sin(Pitch) * Dist);
 	ObsPitchTarget = FMath::RadiansToDegrees(Pitch);
 	// Look-down angle: up 12 deg when level (horizon about a quarter up from the bottom), straight down from above.
@@ -194,7 +185,7 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 	Capture->CaptureScene();
 
 	// Flat picture; in the globe it is a little smaller than the glass (radius 1.15 R).
-	const float PicR = bGlobe ? MiniRadius * 1.05f : MiniRadius;
+	const float PicR = MiniRadius * 1.05f;
 	UStaticMesh* PicMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	if (PicMesh && DiscComp->GetStaticMesh() != PicMesh)
 	{
@@ -205,7 +196,7 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 	DiscComp->SetRelativeRotation(FRotator(0.f, 0.f, CVarDiscRoll.GetValueOnGameThread()).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion());
 	if (ViewMID)
 	{
-		ViewMID->SetScalarParameterValue(TEXT("Holo"), bGlobe ? 0.f : 1.f);
+		ViewMID->SetScalarParameterValue(TEXT("Holo"), 0.f);
 		ViewMID->SetScalarParameterValue(TEXT("Cull"), 0.f);
 	}
 
@@ -236,20 +227,13 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 			M.Add(Box(FVector(Surf - 0.6f, Px, Pz + Stem * 0.5f), FVector(0.8f, 0.8f, Stem)));
 			MC.Add(FLinearColor(0.1f, 0.9f, 1.f));
 			M.Add(Box(FVector(Surf - 0.6f, Px, Pz + Stem + 1.6f), FVector(3.2f, 3.2f, 3.2f)));
-			MC.Add(FLinearColor(1.f, 1.f, 0.4f));
+			MC.Add(FLinearColor(1.f, 0.25f, 0.05f));
 			AddColoured(MarkerComp, M, MC);
 		}
 	}
-	if (bGlobe)
+	if (ColoredMat)
 	{
-		if (ColoredMat)
-		{
-			MarkerComp->SetMaterial(0, ColoredMat);
-		}
-	}
-	else if (MarkerHoloMID)
-	{
-		MarkerComp->SetMaterial(0, MarkerHoloMID);
+		MarkerComp->SetMaterial(0, ColoredMat);
 	}
 
 	if (SnowComp->GetInstanceCount() == 0 && SnowComp->GetStaticMesh())
@@ -271,13 +255,12 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 			SnowComp->SetMaterial(0, SnowMat ? SnowMat : ColoredMat);
 		}
 	}
-	SnowComp->SetVisibility(bGlobe);
+	SnowComp->SetVisibility(true);
 
-	UpdateBase(bGlobe);
-	UpdateHoloBase(!bGlobe);
+	UpdateBase();
 
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (bGlobe && Sphere && GlassMat)
+	if (Sphere && GlassMat)
 	{
 		GlassComp->SetStaticMesh(Sphere);
 		GlassComp->SetMaterial(0, GlassMat);
@@ -290,11 +273,11 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 		GlassComp->SetVisibility(false);
 	}
 
-	MW_LOG("captured (%s) yaw=%.0f pitch=%.0f around %s: radius=%.0f m (%.1f ms)", bGlobe ? TEXT("globe") : TEXT("hologram"),
+	MW_LOG("captured yaw=%.0f pitch=%.0f around %s: radius=%.0f m (%.1f ms)",
 		ObsYawDeg, ObsPitchDeg, *Center.ToCompactString(), Radius / 100.f, (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
-void AHandheldWorldActor::UpdateBase(bool bGlobe)
+void AHandheldWorldActor::UpdateBase()
 {
 	const int32 Design = ((BaseDesign % NumBaseDesigns) + NumBaseDesigns) % NumBaseDesigns;
 	if (Design != BuiltDesign || !FMath::IsNearlyEqual(BuiltRadius, MiniRadius, 0.05f))
@@ -470,68 +453,7 @@ void AHandheldWorldActor::UpdateBase(bool bGlobe)
 	{
 		if (P)
 		{
-			P->SetVisibility(bGlobe);
-		}
-	}
-}
-
-void AHandheldWorldActor::UpdateHoloBase(bool bHolo)
-{
-	if (bHolo && !FMath::IsNearlyEqual(HoloBuiltRadius, MiniRadius, 0.05f))
-	{
-		for (UStaticMeshComponent* P : HoloParts)
-		{
-			if (P)
-			{
-				P->DestroyComponent();
-			}
-		}
-		HoloParts.Reset();
-		HoloBuiltRadius = MiniRadius;
-		const float R = MiniRadius;
-		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-		UMaterialInstanceDynamic* Metal = BaseMat ? UMaterialInstanceDynamic::Create(BaseMat, this) : nullptr;
-		if (Metal)
-		{
-			Metal->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(0.05f, 0.05f, 0.06f));
-			Metal->SetScalarParameterValue(TEXT("EtchAmount"), 0.f);
-			Metal->SetScalarParameterValue(TEXT("Metal"), 0.7f);
-		}
-		UMaterialInstanceDynamic* Ring = HoloMat ? UMaterialInstanceDynamic::Create(HoloMat, this) : nullptr;
-		if (Ring)
-		{
-			Ring->SetVectorParameterValue(TEXT("Tint"), FLinearColor(3.f, 1.3f, 0.15f));
-		}
-		auto Add = [&](UMaterialInterface* Mat, float Rad, float Height, float CentreZ)
-		{
-			if (!Cyl)
-			{
-				return;
-			}
-			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
-			C->SetMobility(EComponentMobility::Movable);
-			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			C->SetCastShadow(false);
-			C->SetStaticMesh(Cyl);
-			if (Mat)
-			{
-				C->SetMaterial(0, Mat);
-			}
-			C->SetupAttachment(Root);
-			C->RegisterComponent();
-			C->SetRelativeScale3D(FVector(Rad * 2.f / 100.f, Rad * 2.f / 100.f, Height / 100.f));
-			C->SetRelativeLocation(FVector(0.f, 0.f, CentreZ));
-			HoloParts.Add(C);
-		};
-		Add(Metal, R * 0.3f, R * 0.1f, -R * 1.17f);       // the projector button
-		Add(Ring, R * 0.31f, R * 0.025f, -R * 1.11f);     // its emitter ring
-		Add(GlassMat, R * 0.22f, R * 0.95f, -R * 0.62f);  // the projection beam
-	}
-	for (UStaticMeshComponent* P : HoloParts)
-	{
-		if (P)
-		{
-			P->SetVisibility(bHolo);
+			P->SetVisibility(true);
 		}
 	}
 }
@@ -552,7 +474,7 @@ void AHandheldWorldActor::TickEffects(float DeltaTime, float Bump)
 
 	// The picture faces the camera and is sized to the glass outline, which perspective makes larger.
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (PC && PC->PlayerCameraManager && CurrentStyle == EMiniStyle::Globe && DiscComp->GetStaticMesh())
+	if (PC && PC->PlayerCameraManager && DiscComp->GetStaticMesh())
 	{
 		const float D = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetActorLocation());
 		const float Rw = 1.15f * MiniRadius * GetActorScale3D().X;
@@ -564,24 +486,6 @@ void AHandheldWorldActor::TickEffects(float DeltaTime, float Bump)
 		const FQuat BaseRot = FRotator(0.f, 0.f, CVarDiscRoll.GetValueOnGameThread()).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion();
 		DiscComp->SetRelativeRotation(Face * BaseRot);
 		MarkerComp->SetRelativeRotation(Face);
-	}
-
-	if (CurrentStyle == EMiniStyle::Hologram)
-	{
-		GlitchLevel = FMath::FInterpTo(GlitchLevel, Bump, DeltaTime, Bump > GlitchLevel ? 40.f : 5.f);
-		if (ViewMID)
-		{
-			ViewMID->SetScalarParameterValue(TEXT("Glitch"), GlitchLevel);
-		}
-		if (MarkerHoloMID)
-		{
-			MarkerHoloMID->SetScalarParameterValue(TEXT("Glitch"), GlitchLevel);
-		}
-		return;
-	}
-	if (ViewMID)
-	{
-		ViewMID->SetScalarParameterValue(TEXT("Glitch"), 0.f);
 	}
 
 	// Globe: simulate snow in actor-local space. "Down" is world down expressed in the globe's frame, so the

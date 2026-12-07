@@ -9,7 +9,6 @@
 #include "UObject/ConstructorHelpers.h"
 
 int32 AHandheldTool::UsePressCount = 0;
-int32 AHandheldTool::StylePressCount = 0;
 
 AHandheldTool::AHandheldTool()
 {
@@ -38,7 +37,7 @@ AHandheldTool::AHandheldTool()
 	mEquipmentSlot = EEquipmentSlot::ES_ARMS;
 	mArmAnimation = EArmEquipment::AE_Generic1Hand;
 	mNeedsDefaultEquipmentMappingContext = true;
-	mDefaultEquipmentActions = static_cast<uint8>(EDefaultEquipmentAction::PrimaryFire) | static_cast<uint8>(EDefaultEquipmentAction::SecondaryFire);
+	mDefaultEquipmentActions = static_cast<uint8>(EDefaultEquipmentAction::PrimaryFire);
 }
 
 void AHandheldTool::HandleDefaultEquipmentActionEvent(EDefaultEquipmentAction Action, EDefaultEquipmentActionEvent ActionEvent)
@@ -48,17 +47,13 @@ void AHandheldTool::HandleDefaultEquipmentActionEvent(EDefaultEquipmentAction Ac
 	{
 		++UsePressCount;
 	}
-	if (Action == EDefaultEquipmentAction::SecondaryFire && ActionEvent == EDefaultEquipmentActionEvent::Pressed)
-	{
-		++StylePressCount;
-	}
 }
 
 UHandheldDescriptor::UHandheldDescriptor()
 {
 	mEquipmentClass = AHandheldTool::StaticClass();
 	mDisplayName = FText::FromString(TEXT("FICSMAS Miniature"));
-	mDescription = FText::FromString(TEXT("A miniature of the world around you. Snow globe in winter, hologram map otherwise. Primary fire to navigate it."));
+	mDescription = FText::FromString(TEXT("A FICSMAS snow globe holding a live view of the world around you. Primary fire to step inside and navigate it."));
 	mAbbreviatedDisplayName = FText::FromString(TEXT("MINI"));
 	mStackSize = EStackSize::SS_ONE;
 	mForm = EResourceForm::RF_SOLID;
@@ -66,13 +61,13 @@ UHandheldDescriptor::UHandheldDescriptor()
 	// PostLoad fills this cache but never runs for native classes; 0 makes the inventory refuse the item.
 	mCachedStackSize = 1;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Globe(TEXT("/Game/FactoryGame/Events/Christmas/Art/HubFicsmas/Mesh/SM_SnowGlobe_01.SM_SnowGlobe_01"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Globe(TEXT("/HandheldWorld/Item/SM_HandheldWorldBall.SM_HandheldWorldBall"));
 	if (Globe.Succeeded())
 	{
 		mConveyorMesh = Globe.Object; // what the dropped item looks like
 	}
 
-	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/Game/FactoryGame/Events/Christmas/Parts/UI/IconDesc_Snow_256.IconDesc_Snow_256"));
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/HandheldWorld/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
 	if (Icon.Succeeded())
 	{
 		mSmallIcon = Icon.Object;

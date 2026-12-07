@@ -14,13 +14,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class APawn;
 
-enum class EMiniStyle : uint8
-{
-	Globe,    // full colour, glass sphere, snow
-	Hologram  // Matrix green, glitches when bumped
-};
-
-/** Miniature of the world: a top-down capture shown on a disc, as a snow globe or a hologram. */
+/** Miniature of the world: a live capture shown on a disc inside a FICSMAS snow globe. */
 UCLASS(NotBlueprintable, Transient)
 class AHandheldWorldActor : public AActor
 {
@@ -30,9 +24,9 @@ public:
 	AHandheldWorldActor();
 
 	/** Re-capture around Center from an observer at the given yaw/pitch (degrees). */
-	void Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float MinMiniSize, const APawn* Player, EMiniStyle Style, float ObsYawDeg, float ObsPitchDeg);
+	void Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float MinMiniSize, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom = 1.f);
 
-	/** Per-frame effects: snow movement (globe) and glitch strength (hologram). Bump is 0..1. */
+	/** Per-frame effects: stand tilt, twinkle, snow movement. Bump is 0..1. */
 	void TickEffects(float DeltaTime, float Bump);
 
 	/** Chooses the globe base design (wraps around). */
@@ -41,9 +35,6 @@ public:
 
 	/** Radius of the disc in actor-local units (after the last rebuild). */
 	float GetMiniRadius() const { return MiniRadius; }
-
-	/** Current glitch strength (hologram), 0..1; the module uses it to jolt the whole actor. */
-	float GetGlitchLevel() const { return GlitchLevel; }
 
 private:
 	UPROPERTY(Transient)
@@ -70,27 +61,18 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> ColoredMat;
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> HoloMat;
-	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> ViewMat;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> GlassMat;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> MarkerHoloMID;
 
 	void ResetSnow();
-	void UpdateHoloBase(bool bHolo);
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> HoloParts;
-	float HoloBuiltRadius = 0.f;
 	void RespawnFlake(int32 i, const FVector& Down);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> SnowMat;
 	TArray<float> FlakeRest;
 	TArray<float> FlakeScale;
-	void UpdateBase(bool bGlobe);
+	void UpdateBase();
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> BaseParts;
@@ -106,9 +88,7 @@ private:
 	int32 BuiltDesign = -1;
 	float BuiltRadius = 0.f;
 
-	EMiniStyle CurrentStyle = EMiniStyle::Globe;
 	float MiniRadius = 40.f;
-	float GlitchLevel = 0.f;
 	int32 CaptureRes = 512;
 
 	TArray<FVector> FlakePos;

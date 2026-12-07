@@ -1,4 +1,4 @@
-"""Creates the HandheldWorld materials (M_MiniColored, M_MiniHolo, M_MiniView) in the plugin content."""
+"""Creates the HandheldWorld materials (M_MiniColored, M_MiniView, M_MiniBase, M_MiniGlass, M_MiniSnow) in the plugin content."""
 import unreal
 
 ROOT = "/HandheldWorld/Materials"
@@ -58,109 +58,6 @@ setp(rough, "r", 0.9)
 mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 mel.recompile_material(m)
 unreal.EditorAssetLibrary.save_loaded_asset(m)
-
-# ----------------------------------------------------------------------------------------
-# M_MiniHolo: Matrix green, additive, unlit
-# ----------------------------------------------------------------------------------------
-h = new_material("M_MiniHolo")
-setp(h, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-setp(h, "blend_mode", unreal.BlendMode.BLEND_OPAQUE)
-setp(h, "two_sided", True)
-
-tint = expr(h, unreal.MaterialExpressionVectorParameter, -1200, -200)
-setp(tint, "parameter_name", "Tint")
-setp(tint, "default_value", unreal.LinearColor(0.1, 0.65, 1.0, 1.0))
-
-glitch = expr(h, unreal.MaterialExpressionScalarParameter, -1200, 100)
-setp(glitch, "parameter_name", "Glitch")
-setp(glitch, "default_value", 0.0)
-
-# Fresnel rim light
-fres = expr(h, unreal.MaterialExpressionFresnel, -1200, -20)
-setp(fres, "exponent", 2.5)
-
-# Scanlines: sin(worldZ * k + time * speed)
-wp = expr(h, unreal.MaterialExpressionWorldPosition, -1200, 300)
-zmask = expr(h, unreal.MaterialExpressionComponentMask, -1000, 300)
-setp(zmask, "r", False)
-setp(zmask, "g", False)
-setp(zmask, "b", True)
-link(wp, zmask, "")
-k = expr(h, unreal.MaterialExpressionConstant, -1000, 400)
-setp(k, "r", 0.6)
-zk = expr(h, unreal.MaterialExpressionMultiply, -800, 320)
-link(zmask, zk, "A")
-link(k, zk, "B")
-tm = expr(h, unreal.MaterialExpressionTime, -1000, 500)
-sp = expr(h, unreal.MaterialExpressionConstant, -1000, 580)
-setp(sp, "r", 6.0)
-ts = expr(h, unreal.MaterialExpressionMultiply, -800, 520)
-link(tm, ts, "A")
-link(sp, ts, "B")
-sum_ = expr(h, unreal.MaterialExpressionAdd, -600, 420)
-link(zk, sum_, "A")
-link(ts, sum_, "B")
-sine = expr(h, unreal.MaterialExpressionSine, -450, 420)
-link(sum_, sine, "")
-half = expr(h, unreal.MaterialExpressionConstant, -450, 520)
-setp(half, "r", 0.5)
-sm = expr(h, unreal.MaterialExpressionMultiply, -300, 420)
-link(sine, sm, "A")
-link(half, sm, "B")
-sa = expr(h, unreal.MaterialExpressionAdd, -150, 420)
-link(sm, sa, "A")
-link(half, sa, "B")  # 0..1 scanline
-
-# brightness = 0.35 + 0.65*scanline + 1.5*fresnel, flickered by Glitch
-base = expr(h, unreal.MaterialExpressionConstant, -300, 120)
-setp(base, "r", 0.10)
-sc = expr(h, unreal.MaterialExpressionMultiply, -100, 300)
-link(sa, sc, "A")
-c065 = expr(h, unreal.MaterialExpressionConstant, -300, 220)
-setp(c065, "r", 0.22)
-link(c065, sc, "B")
-b1 = expr(h, unreal.MaterialExpressionAdd, 50, 200)
-link(base, b1, "A")
-link(sc, b1, "B")
-fscale = expr(h, unreal.MaterialExpressionConstant, -900, 60)
-setp(fscale, "r", 0.6)
-fm = expr(h, unreal.MaterialExpressionMultiply, -700, 0)
-link(fres, fm, "A")
-link(fscale, fm, "B")
-b2 = expr(h, unreal.MaterialExpressionAdd, 200, 150)
-link(b1, b2, "A")
-link(fm, b2, "B")
-
-# Glitch: fast flicker term  (sin(time*90) squared) added in proportion to Glitch
-fast = expr(h, unreal.MaterialExpressionConstant, -1000, 700)
-setp(fast, "r", 90.0)
-tf = expr(h, unreal.MaterialExpressionMultiply, -800, 680)
-link(tm, tf, "A")
-link(fast, tf, "B")
-sf = expr(h, unreal.MaterialExpressionSine, -650, 680)
-link(tf, sf, "")
-sq = expr(h, unreal.MaterialExpressionMultiply, -500, 680)
-link(sf, sq, "A")
-link(sf, sq, "B")
-gl = expr(h, unreal.MaterialExpressionMultiply, -350, 640)
-link(sq, gl, "A")
-link(glitch, gl, "B")
-gscale = expr(h, unreal.MaterialExpressionConstant, -350, 740)
-setp(gscale, "r", 1.0)
-gl2 = expr(h, unreal.MaterialExpressionMultiply, -200, 680)
-link(gl, gl2, "A")
-link(gscale, gl2, "B")
-b3 = expr(h, unreal.MaterialExpressionAdd, 350, 200)
-link(b2, b3, "A")
-link(gl2, b3, "B")
-
-emis = expr(h, unreal.MaterialExpressionMultiply, 500, 100)
-link(tint, emis, "A")
-link(b3, emis, "B")
-mel.connect_material_property(emis, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-mel.recompile_material(h)
-unreal.EditorAssetLibrary.save_loaded_asset(h)
-
 
 # M_MiniView: scene capture on a disc; params View, Holo, Glitch, Tint, Brightness.
 # UVs come from local position (plane +-50 uu): image right = +Y, up = +X.
@@ -265,7 +162,7 @@ link(rgb_out, lum, "A"); link(lumk, lum, "B")
 scan = expr(v, unreal.MaterialExpressionSine, 200, 450)
 link(add_(mul(v0, const(300.0, 0, 480), 0, 450), mul(tm2, const(4.0, 0, 530), 0, 520), 100, 480), scan, "")
 scanf = add_(mul(scan, const(0.15, 100, 560), 250, 520), const(0.85, 100, 600), 350, 540)
-lumf = add_(mul(lum, const(1.2, 200, 330), 350, 300), const(0.15, 200, 380), 480, 330)
+lumf = add_(mul(lum, const(1.6, 200, 330), 350, 300), const(0.12, 200, 380), 480, 330)
 tint = expr(v, unreal.MaterialExpressionVectorParameter, 300, 150)
 setp(tint, "parameter_name", "Tint"); setp(tint, "default_value", unreal.LinearColor(0.05, 1.0, 0.18, 1.0))
 def lum_at(du, dv, x, y):
@@ -278,17 +175,17 @@ def lum_at(du, dv, x, y):
     link(t, d, "A"); link(lumk, d, "B")
     return d
 
-lr = lum_at(0.003, 0.0, -400, 1200)
-ll = lum_at(-0.003, 0.0, -400, 1400)
-lu = lum_at(0.0, 0.003, -400, 1600)
-ld = lum_at(0.0, -0.003, -400, 1800)
+lr = lum_at(0.008, 0.0, -400, 1200)
+ll = lum_at(-0.008, 0.0, -400, 1400)
+lu = lum_at(0.0, 0.008, -400, 1600)
+ld = lum_at(0.0, -0.008, -400, 1800)
 ex = expr(v, unreal.MaterialExpressionAbs, 100, 1250); link(sub(lr, ll, 0, 1250), ex, "")
 ey = expr(v, unreal.MaterialExpressionAbs, 100, 1650); link(sub(lu, ld, 0, 1650), ey, "")
 edge = expr(v, unreal.MaterialExpressionSaturate, 400, 1450)
-link(mul(add_(ex, ey, 250, 1450), const(7.0, 250, 1550), 330, 1450), edge, "")
+link(sub(mul(add_(ex, ey, 250, 1450), const(2.5, 250, 1550), 330, 1450), const(0.3, 250, 1650), 380, 1450), edge, "")
 edgec = expr(v, unreal.MaterialExpressionVectorParameter, 400, 1600)
 setp(edgec, "parameter_name", "EdgeColor"); setp(edgec, "default_value", unreal.LinearColor(0.55, 0.95, 1.0, 1.0))
-holo_col = add_(mul(mul(tint, lumf, 650, 250), scanf, 800, 300), mul(mul(edgec, edge, 600, 1500), const(1.6, 600, 1600), 700, 1500), 900, 300)
+holo_col = add_(mul(mul(tint, lumf, 650, 250), scanf, 800, 300), mul(mul(edgec, edge, 600, 1500), const(0.9, 600, 1600), 700, 1500), 900, 300)
 holo = expr(v, unreal.MaterialExpressionScalarParameter, 650, 80)
 setp(holo, "parameter_name", "Holo"); setp(holo, "default_value", 0.0)
 mix = expr(v, unreal.MaterialExpressionLinearInterpolate, 950, 150)

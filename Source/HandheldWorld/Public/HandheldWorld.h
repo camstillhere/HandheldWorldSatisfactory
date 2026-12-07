@@ -42,6 +42,7 @@ private:
 	bool bGranted = false;       // the tool item was handed to the player this world
 	float ZoomTarget = 1.f, ZoomMul = 1.f; // scroll / +- zoom of the radius shown
 	int32 SavedHotbar = -1;
+	FDelegateHandle WorldInitHandle;
 	int32 LastUsePress = 0;      // copy of AHandheldTool::UsePressCount
 	int32 BaseDesign = 0;    // globe base design, F10 cycles
 

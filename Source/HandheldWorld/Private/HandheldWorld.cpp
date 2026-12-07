@@ -19,6 +19,7 @@
 #include "FGPlayerController.h"
 #include "FGInventoryComponent.h"
 #include "HandheldTool.h"
+#include "HandheldContent.h"
 #include "FGItemPickup_Spawnable.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMiniWorldModule, Log, All);
@@ -51,7 +52,14 @@ void FHandheldWorldModule::StartupModule()
 	MWM_LOG("module started");
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FHandheldWorldModule::Tick), 0.f);
 
+	WorldInitHandle = FWorldDelegates::OnPostWorldInitialization.AddLambda([](UWorld* World, const UWorld::InitializationValues)
+	{
+		HandheldContent::RegisterForWorld(World);
+	});
+
 	IConsoleManager& CM = IConsoleManager::Get();
+	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.unlock"), TEXT("Unlock the snow globe research without the MAM."),
+		FConsoleCommandDelegate::CreateLambda([this]() { HandheldContent::GrantSchematic(FindPlayableWorld()); })));
 	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.rebuild"), TEXT("Rebuild the miniature now."),
 		FConsoleCommandDelegate::CreateLambda([this]() { RebuildNow(FindPlayableWorld()); })));
 	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.hold"), TEXT("Hold or stow the miniature."),
@@ -79,6 +87,7 @@ void FHandheldWorldModule::StartupModule()
 
 void FHandheldWorldModule::ShutdownModule()
 {
+	FWorldDelegates::OnPostWorldInitialization.Remove(WorldInitHandle);
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	for (IConsoleObject* Cmd : Commands)
 	{

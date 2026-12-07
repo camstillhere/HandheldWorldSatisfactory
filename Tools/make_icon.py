@@ -16,8 +16,8 @@ def mix(a, b, t):
     return tuple(a[i] * (1 - t) + b[i] * t for i in range(3))
 
 
-def shade(x, y):
-    """Colour and alpha at a point in 0..1 icon space."""
+def shade_raw(x, y):
+    """Colour and alpha at a point in 0..1 icon space, without the outline."""
     cx, cy, r = 0.5, 0.43, 0.36
     dx, dy = x - cx, y - cy
     d = math.hypot(dx, dy)
@@ -65,6 +65,22 @@ def shade(x, y):
         edge = clamp((r - d) * SIZE * SS * 0.5)
         return col, edge
     return (0, 0, 0), 0.0
+
+
+OUTLINE = (0.05, 0.09, 0.2)
+
+
+def shade(x, y):
+    col, a = shade_raw(x, y)
+    if a > 0.99:
+        return col, a
+    # dark outline so the icon reads on light inventory backgrounds
+    for k in range(12):
+        ang = k * math.pi / 6
+        _, na = shade_raw(x + math.cos(ang) * 0.014, y + math.sin(ang) * 0.014)
+        if na > 0.5:
+            return mix(col, OUTLINE, 1.0) if a == 0 else mix(col, OUTLINE, 1.0 - a), 1.0
+    return col, a
 
 
 def render(path):

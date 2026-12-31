@@ -34,7 +34,7 @@ static TAutoConsoleVariable<float> CVarMouseTilt(TEXT("miniworld.mousetilt"), 0.
 static TAutoConsoleVariable<float> CVarTiltSign(TEXT("miniworld.tiltsign"), 1.f, TEXT("Flip to -1 if the tilt goes the wrong way."));
 static TAutoConsoleVariable<int32> CVarAutoHold(TEXT("miniworld.autohold"), 0, TEXT("1 = start held automatically after the world loads (debug)."));
 static TAutoConsoleVariable<int32> CVarDebugKeys(TEXT("miniworld.debugkeys"), 0, TEXT("1 = F7 hold / F8 use keys work without the tool (debug). F9 style always works."));
-static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 1, TEXT("1 = give the FICSMAS Miniature tool to the player if they do not have one."));
+static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 0, TEXT("1 = give the FICSMAS Miniature tool to the player if they do not have one."));
 static TAutoConsoleVariable<FString> CVarKeyHeld(TEXT("miniworld.key_held"), TEXT("F7"), TEXT("Key that holds/stows the miniature."));
 static TAutoConsoleVariable<FString> CVarKeyUse(TEXT("miniworld.key_use"), TEXT("F8"), TEXT("Key that starts/stops using (navigating) it."));
 static TAutoConsoleVariable<FString> CVarKeyBase(TEXT("miniworld.key_base"), TEXT("F10"), TEXT("Key that cycles the globe base design."));
@@ -227,7 +227,7 @@ void FHandheldWorldModule::GiveTool(APlayerController* PC)
 	{
 		return;
 	}
-	const TSubclassOf<UFGItemDescriptor> Desc = UHandheldDescriptor::StaticClass();
+	const TSubclassOf<UFGItemDescriptor> Desc = HandheldContent::GetItemClass();
 	if (Inv->HasItems(Desc, 1))
 	{
 		MWM_LOG("player already has the miniature tool");
@@ -299,11 +299,19 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		MiniActor.Reset();
 		bHavePrev = false;
 		MWM_LOG("playable world detected: %s", *World->GetName());
+
+
 		return true;
 	}
 	if (Now - WorldSeenAt < 25.0)
 	{
 		return true;
+	}
+	static double NextUnlockCheck = 0.0;
+	if (Now > NextUnlockCheck)
+	{
+		NextUnlockCheck = Now + 2.0;
+		HandheldContent::UpdateUnlock(World);
 	}
 	if (!bGranted && CVarGrant.GetValueOnGameThread() != 0)
 	{
@@ -410,12 +418,10 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		if (PC->IsInputKeyDown(EKeys::A)) In.X -= 1.f;
 		float MX = 0.f, MY = 0.f;
 		PC->GetInputMouseDelta(MX, MY);
-		float Key = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
-		if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Key += 1.f;
-		if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Key -= 1.f;
-		if (PC->IsInputKeyDown(EKeys::Equals) || PC->IsInputKeyDown(EKeys::Add)) Key += 6.f * DeltaTime;
-		if (PC->IsInputKeyDown(EKeys::Hyphen) || PC->IsInputKeyDown(EKeys::Subtract)) Key -= 6.f * DeltaTime;
-		ZoomTarget = FMath::Clamp(ZoomTarget * FMath::Pow(0.85f, Key), 0.25f, 3.f);
+		if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton))
+		{
+			ZoomTarget = ZoomTarget > 0.3f ? ZoomTarget * 0.5f : 1.f; // right click zooms in a step, then wraps
+		}
 		if (AFGPlayerController* FGPC = Cast<AFGPlayerController>(PC))
 		{
 			if (SavedHotbar >= 0 && FGPC->GetCurrentHotbarIndex() != SavedHotbar)

@@ -389,63 +389,45 @@ void AHandheldWorldActor::UpdateBase()
 			}
 		};
 
-		const FLinearColor Bronze(0.50f, 0.28f, 0.10f), BronzeDark(0.12f, 0.06f, 0.02f), Gold(0.95f, 0.68f, 0.15f);
+		const FLinearColor Gold(0.95f, 0.68f, 0.15f), Orange(0.95f, 0.38f, 0.04f), Charcoal(0.07f, 0.07f, 0.08f);
+		UMaterialInterface* GameGold = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/FactoryGame/Equipment/Cup/Material/MI_CupGold.MI_CupGold"));
+		UMaterialInterface* Trim = GameGold ? GameGold : Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
+		UMaterialInstanceDynamic* TrimCut = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
+		if (TrimCut)
+		{
+			TrimCut->SetScalarParameterValue(TEXT("CutTop"), 1.f);
+		}
+		UMaterialInterface* GameOrange = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/FactoryGame/Buildable/Building/Roof/Material/MI_Roof_Orange.MI_Roof_Orange"));
+		UMaterialInterface* Orange2 = GameOrange ? GameOrange : Metal(Orange, Orange, 0.f, 0.5f, 1.f, 1.f);
+		UMaterialInterface* Dark = Metal(Charcoal, Charcoal, 0.f, 0.6f, 1.f, 1.f);
+		UMaterialInterface* Hazard = Metal(FLinearColor(0.95f, 0.65f, 0.05f), Charcoal, 1.f, 0.3f, 12.f, 1.f);
+		UMaterialInterface* Lamp = Metal(FLinearColor(1.f, 0.7f, 0.15f), FLinearColor(1.f, 0.7f, 0.15f), 0.f, 0.f, 1.f, 1.f);
+		Disc(TrimCut, R * 0.64f, R * 0.06f + Drop, Top);
+		const float T2 = Top - Drop;
+		Disc(Trim, R * 0.98f, R * 0.07f, T2 - R * 0.0f);
+		Disc(Dark, R * 0.9f, R * 0.07f, T2 - R * 0.07f);
+		Disc(Orange2, R * 1.1f, R * 0.2f, T2 - R * 0.14f);
+		Disc(Hazard, R * 1.16f, R * 0.07f, T2 - R * 0.34f);
+		Disc(Dark, R * 1.26f, R * 0.1f, T2 - R * 0.41f);
+		Part(Cyl, Lamp, FVector(0.f, R * 1.1f, T2 - R * 0.24f), FVector(R * 0.16f, R * 0.16f, R * 0.08f), FRotator(90.f, 0.f, 0.f));
+		Part(Cyl, Lamp, FVector(0.f, -R * 1.1f, T2 - R * 0.24f), FVector(R * 0.16f, R * 0.16f, R * 0.08f), FRotator(90.f, 0.f, 0.f));
+		const float Deck = T2 - R * 0.51f;
 		if (Design == 0)
 		{
-			UMaterialInterface* Body = Metal(Bronze, BronzeDark, 1.f, 0.85f, 14.f, 2.f);
-			UMaterialInterface* Trim = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			UMaterialInstanceDynamic* TrimCut = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			if (TrimCut)
-			{
-				TrimCut->SetScalarParameterValue(TEXT("CutTop"), 1.f);
-			}
-			Disc(TrimCut, R * 0.64f, R * 0.06f + Drop, Top);
-			const float T2 = Top - Drop;
-			Disc(Body, R * 0.9f, R * 0.22f, T2 - R * 0.06f);
-			Disc(Trim, R * 1.22f, R * 0.04f, T2 - R * 0.28f);
-			Disc(Body, R * 1.2f, R * 0.14f, T2 - R * 0.32f);
 			UStaticMesh* Orn[3] = { OrnGold, OrnRed, OrnSilver };
-			FlatWreath(R * 2.4f, T2 - R * 0.32f + R * 0.03f);
-			Ring(Orn, 3, 9, R * 1.1f, T2 - R * 0.32f + R * 0.1f, R * 0.17f);
-			Part(Gift, nullptr, FVector(-R * 0.9f, R * 0.55f, T2 - R * 0.32f + R * 0.16f), Uniform(R * 0.22f), FRotator(0.f, 25.f, 0.f));
-			Part(Gift, nullptr, FVector(-R * 0.9f, -R * 0.55f, T2 - R * 0.32f + R * 0.16f), Uniform(R * 0.22f), FRotator(0.f, -25.f, 0.f));
+			Ring(Orn, 3, 9, R * 1.2f, Deck + R * 0.06f, R * 0.15f);
 		}
 		else if (Design == 1)
 		{
-			UMaterialInterface* Glaze = Metal(FLinearColor(0.92f, 0.88f, 0.78f), FLinearColor(0.75f, 0.12f, 0.1f), 1.f, 0.f, 16.f, 3.f);
-			UMaterialInterface* Red = Metal(FLinearColor(0.6f, 0.04f, 0.04f), FLinearColor(0.6f, 0.04f, 0.04f), 0.f, 0.1f, 1.f, 1.f);
-			UMaterialInterface* Trim = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			UMaterialInstanceDynamic* TrimCut = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			if (TrimCut)
-			{
-				TrimCut->SetScalarParameterValue(TEXT("CutTop"), 1.f);
-			}
-			Disc(TrimCut, R * 0.64f, R * 0.05f + Drop, Top);
-			const float T2 = Top - Drop;
-			Disc(Glaze, R * 0.92f, R * 0.4f, T2 - R * 0.05f);
-			Disc(Red, R * 0.94f, R * 0.07f, T2 - R * 0.2f);
-			Disc(Trim, R * 1.05f, R * 0.05f, T2 - R * 0.45f);
-			Part(Bow, nullptr, FVector(-R * 0.96f, 0.f, T2 - R * 0.235f), Uniform(R * 0.3f), FRotator(0.f, 180.f, 0.f));
-			Part(Gift, nullptr, FVector(-R * 0.75f, R * 0.7f, T2 - R * 0.45f + R * 0.16f), Uniform(R * 0.2f), FRotator(0.f, 30.f, 0.f));
-			Part(Gift, nullptr, FVector(-R * 0.75f, -R * 0.7f, T2 - R * 0.45f + R * 0.16f), Uniform(R * 0.2f), FRotator(0.f, -30.f, 0.f));
+			Part(Bow, nullptr, FVector(-R * 1.18f, 0.f, T2 - R * 0.24f), Uniform(R * 0.3f), FRotator(0.f, 180.f, 0.f));
+			Part(Gift, nullptr, FVector(-R * 0.85f, R * 0.85f, Deck + R * 0.1f), Uniform(R * 0.22f), FRotator(0.f, 30.f, 0.f));
+			Part(Gift, nullptr, FVector(-R * 0.85f, -R * 0.85f, Deck + R * 0.1f), Uniform(R * 0.22f), FRotator(0.f, -30.f, 0.f));
 		}
 		else
 		{
-			UMaterialInterface* Green = Metal(FLinearColor(0.04f, 0.2f, 0.07f), Gold, 1.f, 0.6f, 20.f, 3.f);
-			UMaterialInterface* Trim = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			UMaterialInstanceDynamic* TrimCut = Metal(Gold, Gold, 0.f, 1.f, 1.f, 1.f);
-			if (TrimCut)
-			{
-				TrimCut->SetScalarParameterValue(TEXT("CutTop"), 1.f);
-			}
-			Disc(TrimCut, R * 0.64f, R * 0.06f + Drop, Top);
-			const float T2 = Top - Drop;
-			Disc(Green, R * 0.92f, R * 0.3f, T2 - R * 0.06f);
-			Disc(Trim, R * 1.08f, R * 0.05f, T2 - R * 0.36f);
-			Disc(Green, R * 1.05f, R * 0.12f, T2 - R * 0.41f);
-			Twinkle(Part(Star, nullptr, FVector(-R * 0.95f, 0.f, T2 - R * 0.2f), Uniform(R * 0.26f), FRotator(0.f, 0.f, 0.f)));
-			Part(Gift, nullptr, FVector(-R * 0.8f, R * 0.5f, T2 - R * 0.53f + R * 0.1f), Uniform(R * 0.2f), FRotator(0.f, 20.f, 0.f));
-			Part(Gift, nullptr, FVector(-R * 0.8f, -R * 0.5f, T2 - R * 0.53f + R * 0.1f), Uniform(R * 0.2f), FRotator(0.f, -20.f, 0.f));
+			Twinkle(Part(Star, nullptr, FVector(-R * 1.2f, 0.f, T2 - R * 0.24f), Uniform(R * 0.26f), FRotator::ZeroRotator));
+			FlatWreath(R * 2.7f, Deck + R * 0.03f);
+			Part(Gift, nullptr, FVector(-R * 0.85f, R * 0.85f, Deck + R * 0.1f), Uniform(R * 0.2f), FRotator(0.f, 20.f, 0.f));
 		}
 		MW_LOG("base design %d built (%d parts)", Design, BaseParts.Num());
 	}

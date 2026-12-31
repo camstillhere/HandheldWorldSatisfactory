@@ -1,9 +1,11 @@
 #include "HandheldContent.h"
 #include "HandheldTool.h"
 #include "Engine/World.h"
+#include "Engine/Texture2D.h"
 #include "FGResearchTree.h"
 #include "FGResearchTreeNode.h"
 #include "FGSchematicManager.h"
+#include "FGResearchManager.h"
 #include "FGCharacterPlayer.h"
 #include "Resources/FGItemDescriptor.h"
 #include "Unlocks/FGUnlockRecipe.h"
@@ -17,7 +19,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogHandheldContent, Log, All);
 namespace
 {
 	const FName ModReference(TEXT("HandheldWorld"));
-	bool bTreeEdited = false;
 
 	TSubclassOf<UFGItemDescriptor> FindItem(const TCHAR* Path)
 	{
@@ -31,7 +32,7 @@ UHandheldRecipe::UHandheldRecipe()
 	mDisplayNameOverride = true;
 	mManufactoringDuration = 15.f;
 	mManualManufacturingMultiplier = 1.f;
-	mProduct.Add(FItemAmount(UHandheldDescriptor::StaticClass(), 1));
+	mProduct.Add(FItemAmount(HandheldContent::GetItemClass(), 1));
 	mProducedIn.Add(TSoftClassPtr<UObject>(FSoftObjectPath(TEXT("/Game/FactoryGame/Buildable/-Shared/WorkBench/BP_WorkshopComponent.BP_WorkshopComponent_C"))));
 
 	const TCHAR* Parts[] = {
@@ -49,10 +50,17 @@ UHandheldRecipe::UHandheldRecipe()
 
 UHandheldSchematic::UHandheldSchematic()
 {
-	mType = ESchematicType::EST_MAM;
+	mType = ESchematicType::EST_Custom;
 	mDisplayName = FText::FromString(TEXT("FICSMAS Snow Globe"));
-	mDescription = FText::FromString(TEXT("A keepsake snow globe holding a live view of your factory. Craft it at the Equipment Workshop."));
+	mDescription = FText::FromString(TEXT("A keepsake snow globe holding a live view of your factory. Unlocked by the FICSMAS star. Craft it at the Equipment Workshop."));
 	mTechTier = 0;
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/HandheldWorld/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
+	if (Icon.Succeeded())
+	{
+		mSchematicIcon.SetResourceObject(Icon.Object);
+		mSchematicIcon.SetImageSize(FVector2D(256.f, 256.f));
+		mSmallSchematicIcon = Icon.Object;
+	}
 	mTimeToComplete = 30.f;
 	mCost.Add(FItemAmount(FindItem(TEXT("/Game/FactoryGame/Events/Christmas/Parts/Desc_XmasBallCluster.Desc_XmasBallCluster_C")), 2));
 
@@ -77,108 +85,6 @@ UHandheldSchematic::UHandheldSchematic()
 	mUnlocks.Add(Unlock);
 }
 
-namespace
-{
-	// Replaces the value of the field whose name starts with Prefix inside an exported struct text.
-	bool ReplaceField(FString& Text, const FString& Prefix, const FString& NewValue)
-	{
-		const int32 Start = Text.Find(Prefix, ESearchCase::CaseSensitive);
-		if (Start == INDEX_NONE)
-		{
-			return false;
-		}
-		const int32 Eq = Text.Find(TEXT("="), ESearchCase::CaseSensitive, ESearchDir::FromStart, Start);
-		if (Eq == INDEX_NONE)
-		{
-			return false;
-		}
-		int32 End = Eq + 1;
-		if (End < Text.Len() && Text[End] == TEXT('('))
-		{
-			int32 Depth = 0;
-			bool bQuote = false;
-			for (; End < Text.Len(); ++End)
-			{
-				const TCHAR C = Text[End];
-				if (C == TEXT('"')) bQuote = !bQuote;
-				if (bQuote) continue;
-				if (C == TEXT('(')) ++Depth;
-				if (C == TEXT(')') && --Depth == 0) { ++End; break; }
-			}
-		}
-		else if (End < Text.Len() && Text[End] == TEXT('"'))
-		{
-			End = Text.Find(TEXT("\""), ESearchCase::CaseSensitive, ESearchDir::FromStart, End + 1) + 1;
-		}
-		else
-		{
-			while (End < Text.Len() && Text[End] != TEXT(',') && Text[End] != TEXT(')')) ++End;
-		}
-		Text = Text.Left(Eq + 1) + NewValue + Text.Mid(End);
-		return true;
-	}
-
-	void AddResearchNode(UWorld* World)
-	{
-		if (bTreeEdited)
-		{
-			return;
-		}
-		TSubclassOf<UFGResearchTree> TreeClass = LoadClass<UFGResearchTree>(nullptr, TEXT("/Game/FactoryGame/Schematics/Research/BPD_ResearchTree_XMas.BPD_ResearchTree_XMas_C"));
-		if (!TreeClass)
-		{
-			HC_LOG("research: FICSMAS tree class not found");
-			return;
-		}
-		TArray<UFGResearchTreeNode*> Nodes = UFGResearchTree::GetNodes(TreeClass);
-		HC_LOG("research: FICSMAS tree has %d nodes", Nodes.Num());
-		FStructProperty* DataProp = nullptr;
-		FString ParentText;
-		UFGResearchTreeNode* Parent = nullptr;
-		for (UFGResearchTreeNode* N : Nodes)
-		{
-			if (!N)
-			{
-				continue;
-			}
-			DataProp = FindFProperty<FStructProperty>(N->GetClass(), TEXT("mNodeDataStruct"));
-			if (!DataProp)
-			{
-				continue;
-			}
-			FString Text;
-			DataProp->ExportText_InContainer(0, Text, N, N, N, PPF_None);
-			HC_LOG("research node: %s", *Text);
-			TSubclassOf<UFGSchematic> S = N->GetNodeSchematic();
-			if (S && S->GetName().Contains(TEXT("Research_XMas_5")))
-			{
-				Parent = N;
-				ParentText = Text;
-			}
-		}
-		if (!Parent || !DataProp)
-		{
-			HC_LOG("research: parent node Research_XMas_5 not found");
-			return;
-		}
-		UFGResearchTreeNode* NewNode = DuplicateObject<UFGResearchTreeNode>(Parent, Parent->GetOuter());
-		FString Text = ParentText;
-		const FString ParentSchematic = Parent->GetNodeSchematic()->GetPathName();
-		const FString OurSchematic = UHandheldSchematic::StaticClass()->GetPathName();
-		ReplaceField(Text, TEXT("Schematic_"), FString::Printf(TEXT("\"%s\""), *OurSchematic));
-		ReplaceField(Text, TEXT("Parents_"), FString::Printf(TEXT("(\"%s\")"), *ParentSchematic));
-		ReplaceField(Text, TEXT("ChildrenAndRoads_"), TEXT("()"));
-		ReplaceField(Text, TEXT("NodesToUnhide_"), TEXT("()"));
-		ReplaceField(Text, TEXT("UnhiddenBy_"), TEXT("()"));
-		HC_LOG("research: new node text: %s", *Text);
-		DataProp->ImportText_InContainer(*Text, NewNode, NewNode, PPF_None);
-		Nodes.Add(NewNode);
-		UFGResearchTree::SetNodes(TreeClass, Nodes);
-		bTreeEdited = true;
-		HC_LOG("research: added node (now %d nodes)", Nodes.Num());
-	}
-}
-
 void HandheldContent::RegisterForWorld(UWorld* World)
 {
 	if (!World || !World->IsGameWorld())
@@ -192,7 +98,6 @@ void HandheldContent::RegisterForWorld(UWorld* World)
 	}
 	Registry->RegisterSchematic(ModReference, UHandheldSchematic::StaticClass());
 	HC_LOG("registered schematic and recipe in %s", *World->GetName());
-	AddResearchNode(World);
 }
 
 void HandheldContent::GrantSchematic(UWorld* World)
@@ -208,4 +113,22 @@ void HandheldContent::GrantSchematic(UWorld* World)
 	{
 		HC_LOG("grant failed: manager=%d player=%d", Manager != nullptr, Char != nullptr);
 	}
+}
+
+void HandheldContent::UpdateUnlock(UWorld* World)
+{
+	AFGSchematicManager* Manager = World ? AFGSchematicManager::Get(World) : nullptr;
+	AFGCharacterPlayer* Char = World ? Cast<AFGCharacterPlayer>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr;
+	TSubclassOf<UFGSchematic> Star = LoadClass<UFGSchematic>(nullptr, TEXT("/Game/FactoryGame/Schematics/Research/XMas_RS/Research_XMas_5.Research_XMas_5_C"));
+	if (Manager && Char && Star && Manager->IsSchematicPurchased(Star) && !Manager->IsSchematicPurchased(UHandheldSchematic::StaticClass()))
+	{
+		Manager->GiveAccessToSchematic(UHandheldSchematic::StaticClass(), Char);
+		HC_LOG("FICSMAS star researched: snow globe recipe unlocked");
+	}
+}
+
+TSubclassOf<UFGItemDescriptor> HandheldContent::GetItemClass()
+{
+	static TSubclassOf<UFGItemDescriptor> Cached = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
+	return Cached ? Cached : TSubclassOf<UFGItemDescriptor>(UHandheldDescriptor::StaticClass());
 }

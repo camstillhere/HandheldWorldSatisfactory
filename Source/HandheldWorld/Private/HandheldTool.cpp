@@ -61,7 +61,7 @@ UHandheldDescriptor::UHandheldDescriptor()
 	// PostLoad fills this cache but never runs for native classes; 0 makes the inventory refuse the item.
 	mCachedStackSize = 1;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Globe(TEXT("/HandheldWorld/Item/SM_HandheldWorldBall.SM_HandheldWorldBall"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Globe(TEXT("/Game/FactoryGame/Events/Christmas/Art/HubFicsmas/Mesh/SM_SnowGlobe_01.SM_SnowGlobe_01"));
 	if (Globe.Succeeded())
 	{
 		mConveyorMesh = Globe.Object; // what the dropped item looks like

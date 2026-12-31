@@ -25,9 +25,12 @@ public:
 	UHandheldSchematic();
 };
 
-/** Registers the recipe and schematic and adds the research to the FICSMAS tree in the MAM. */
+/** Registers the recipe and schematic, and unlocks them once the FICSMAS star has been researched. */
 namespace HandheldContent
 {
 	void RegisterForWorld(UWorld* World);
 	void GrantSchematic(UWorld* World);
+	/** Call now and then: grants the recipe when the final FICSMAS research is done. */
+	void UpdateUnlock(UWorld* World);
+	TSubclassOf<class UFGItemDescriptor> GetItemClass();
 }

@@ -22,7 +22,7 @@ protected:
 };
 
 /** Inventory item for the miniature. */
-UCLASS(NotBlueprintable)
+UCLASS(Blueprintable)
 class UHandheldDescriptor : public UFGEquipmentDescriptor
 {
 	GENERATED_BODY()

@@ -1,22 +1,37 @@
+<p align="center"><img src="docs/icon.png" width="256" alt="Handheld World"></p>
+
 # Handheld World
 
 A Satisfactory mod: a hand-held FICSMAS snow globe holding a live view of the world around you. Made for the FICSMAS Competition 2026 (Mod Creation).
 
+## Get it
+Finish the FICSMAS research tree in the MAM (the FICSMAS star is the last node). The recipe unlocks and ADA has something to say about it. Craft the globe at the Equipment Workshop from one each of snow, ornament bundle, wreath, star and bow.
+
 ## Use
-Equip the item, hold it, press primary fire to navigate (WASD to move, mouse to turn and tilt). Mouse wheel (or + and -) zooms the view, F10 cycles the globe base.
+| Control | What it does |
+|---|---|
+| Equip | Hold the globe; it shows the land around you |
+| Primary fire | Step into the navigator, and again to step out |
+| W A S D | Move the view (your character stays put) |
+| Mouse | Turn the view and raise or lower it |
+| Right click | Zoom in a step, then wrap back out |
+| F10 | Cycle the three stand designs |
 
 ## How it works
-A scene capture of the world around you is shown on a flat disc inside a glass sphere . The stand tilts with the view. Snow is a small instanced-mesh simulation that rests on the floor and swirls when shaken.
+A scene capture of the surroundings is shown on a flat disc inside a glass sphere. The stand tilts with the view. Snow is a small instanced-mesh simulation that rests on the floor and swirls when shaken.
 
 ## Build
-Requires the Satisfactory Mod Loader (SML) starter project, UE 5.6 CSS and Alpakit. Put this folder in `Mods/HandheldWorld`, build the editor target, then generate the materials and item assets:
+Requires the Satisfactory Mod Loader (SML) starter project, UE 5.6 CSS and Alpakit.
 
-    UnrealEditor-Cmd.exe FactoryGame.uproject -run=pythonscript -script=Tools/make_materials.py -unattended -NullRHI
-    python Tools/make_icon.py Tools/out/icon.png   (then run Tools/make_item_assets.py the same way)
+1. Put this folder in `Mods/HandheldWorld` and build the editor target.
+2. Run each script below, in this order, on a fresh clone (generated assets are not checked in):
 
-Package with Alpakit. The materials are created by the script, so no binary assets are checked in.
+        UnrealEditor-Cmd.exe FactoryGame.uproject -run=pythonscript -script=<path to>/Tools/make_materials.py -unattended -NullRHI
+
+   then the same command for `Tools/make_item_assets.py` and `Tools/make_content.py`.
+3. Package with Alpakit.
 
 ## Credits
-Uses meshes and materials from the game's FICSMAS content (ornaments, wreath, bow, star, gifts), property of Coffee Stain Studios.
+Uses FICSMAS meshes and materials already in the game, property of Coffee Stain Studios.
 
 MIT licensed. Author: Cameron Stiller (CamStillHere).

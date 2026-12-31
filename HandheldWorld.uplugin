@@ -4,7 +4,7 @@
 	"VersionName": "0.1.0",
 	"SemVersion": "0.1.0",
 	"GameVersion": ">=520140",
-	"FriendlyName": "Handheld World",
+	"FriendlyName": "FICSMAS Snow Globe",
 	"Description": "A hand-held FICSMAS snow globe holding a live view of the world around you.",
 	"Category": "Modding",
 	"CreatedBy": "Cameron Stiller (CamStillHere)",

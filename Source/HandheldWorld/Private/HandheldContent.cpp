@@ -2,8 +2,6 @@
 #include "HandheldTool.h"
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
-#include "FGResearchTree.h"
-#include "FGResearchTreeNode.h"
 #include "FGSchematicManager.h"
 #include "FGResearchManager.h"
 #include "FGCharacterPlayer.h"
@@ -23,6 +21,20 @@ namespace
 	TSubclassOf<UFGItemDescriptor> FindItem(const TCHAR* Path)
 	{
 		return LoadClass<UFGItemDescriptor>(nullptr, Path);
+	}
+
+	// Loads once and roots the class, so a cached pointer survives garbage collection between worlds.
+	UClass* LoadKept(UClass*& Cache, const TCHAR* Path)
+	{
+		if (!Cache)
+		{
+			Cache = LoadClass<UFGItemDescriptor>(nullptr, Path);
+			if (Cache)
+			{
+				Cache->AddToRoot();
+			}
+		}
+		return Cache;
 	}
 }
 
@@ -93,6 +105,56 @@ UHandheldSchematic::UHandheldSchematic()
 	mUnlocks.Add(Unlock);
 }
 
+namespace
+{
+	// Gives a schematic an unlock for the snow globe recipe, owned by the given object.
+	UFGUnlockRecipe* MakeRecipeUnlock(UObject* Outer, UClass* UnlockClass)
+	{
+		UFGUnlockRecipe* Unlock = NewObject<UFGUnlockRecipe>(Outer, UnlockClass, TEXT("UnlockSnowGlobeReward"));
+		FArrayProperty* Arr = FindFProperty<FArrayProperty>(UFGUnlockRecipe::StaticClass(), TEXT("mRecipes"));
+		FClassProperty* Inner = Arr ? CastField<FClassProperty>(Arr->Inner) : nullptr;
+		if (!Inner)
+		{
+			return nullptr;
+		}
+		FScriptArrayHelper Helper(Arr, Arr->ContainerPtrToValuePtr<void>(Unlock));
+		Helper.EmptyValues();
+		const int32 Idx = Helper.AddValue();
+		Inner->SetObjectPropertyValue(Helper.GetRawPtr(Idx), UHandheldRecipe::StaticClass());
+		return Unlock;
+	}
+
+	// Adds the globe to the rewards of the final FICSMAS research, beside the Wonder Star.
+	void AddStarReward()
+	{
+		UClass* Star = LoadClass<UFGSchematic>(nullptr, TEXT("/Game/FactoryGame/Schematics/Research/XMas_RS/Research_XMas_5.Research_XMas_5_C"));
+		UClass* UnlockClass = LoadClass<UFGUnlockRecipe>(nullptr, TEXT("/Game/FactoryGame/Unlocks/BP_UnlockRecipe.BP_UnlockRecipe_C"));
+		FArrayProperty* Unlocks = FindFProperty<FArrayProperty>(UFGSchematic::StaticClass(), TEXT("mUnlocks"));
+		FObjectProperty* Entry = Unlocks ? CastField<FObjectProperty>(Unlocks->Inner) : nullptr;
+		if (!Star || !UnlockClass || !Entry)
+		{
+			HC_LOG("star reward: missing star=%d unlock=%d property=%d", Star != nullptr, UnlockClass != nullptr, Entry != nullptr);
+			return;
+		}
+		UObject* Defaults = Star->GetDefaultObject();
+		FScriptArrayHelper Helper(Unlocks, Unlocks->ContainerPtrToValuePtr<void>(Defaults));
+		for (int32 i = 0; i < Helper.Num(); ++i)
+		{
+			const UObject* Existing = Entry->GetObjectPropertyValue(Helper.GetRawPtr(i));
+			if (Existing && Existing->GetFName() == TEXT("UnlockSnowGlobeReward"))
+			{
+				return;
+			}
+		}
+		if (UFGUnlockRecipe* Unlock = MakeRecipeUnlock(Defaults, UnlockClass))
+		{
+			const int32 Idx = Helper.AddValue();
+			Entry->SetObjectPropertyValue(Helper.GetRawPtr(Idx), Unlock);
+			HC_LOG("star reward: snow globe added to the FICSMAS star research");
+		}
+	}
+}
+
 void HandheldContent::RegisterForWorld(UWorld* World)
 {
 	if (!World || !World->IsGameWorld())
@@ -105,6 +167,7 @@ void HandheldContent::RegisterForWorld(UWorld* World)
 		return;
 	}
 	GetMutableDefault<UHandheldRecipe>()->RefreshProduct();
+	AddStarReward();
 	Registry->RegisterSchematic(ModReference, UHandheldSchematic::StaticClass());
 	HC_LOG("registered schematic and recipe in %s", *World->GetName());
 }
@@ -126,6 +189,7 @@ void HandheldContent::GrantSchematic(UWorld* World)
 
 void HandheldContent::UpdateUnlock(UWorld* World)
 {
+	AddStarReward();
 	AFGSchematicManager* Manager = World ? AFGSchematicManager::Get(World) : nullptr;
 	AFGCharacterPlayer* Char = World ? Cast<AFGCharacterPlayer>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr;
 	TSubclassOf<UFGSchematic> Star = LoadClass<UFGSchematic>(nullptr, TEXT("/Game/FactoryGame/Schematics/Research/XMas_RS/Research_XMas_5.Research_XMas_5_C"));
@@ -138,21 +202,15 @@ void HandheldContent::UpdateUnlock(UWorld* World)
 
 TSubclassOf<UFGItemDescriptor> HandheldContent::GetItemClass()
 {
-	static TSubclassOf<UFGItemDescriptor> Cached;
-	if (!Cached)
-	{
-		Cached = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
-	}
+	static UClass* Kept = nullptr;
+	const TSubclassOf<UFGItemDescriptor> Cached = LoadKept(Kept, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
 	return Cached ? Cached : TSubclassOf<UFGItemDescriptor>(UHandheldDescriptor::StaticClass());
 }
 
 void HandheldContent::EnsureBeltIndex()
 {
-	static TSubclassOf<UFGItemDescriptor> Gift;
-	if (!Gift)
-	{
-		Gift = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Events/Christmas/Parts/Desc_Gift.Desc_Gift_C"));
-	}
+	static UClass* Kept = nullptr;
+	const TSubclassOf<UFGItemDescriptor> Gift = LoadKept(Kept, TEXT("/Game/FactoryGame/Events/Christmas/Parts/Desc_Gift.Desc_Gift_C"));
 	UFGItemDescriptor* Native = GetMutableDefault<UHandheldDescriptor>();
 	const TSubclassOf<UFGItemDescriptor> Item = GetItemClass();
 	UFGItemDescriptor* Blueprint = Item ? Item->GetDefaultObject<UFGItemDescriptor>() : Native;
@@ -168,7 +226,8 @@ void HandheldContent::EnsureBeltIndex()
 	}
 	for (UFGItemDescriptor* Desc : { Blueprint, Native })
 	{
-		if (Desc->mItemIndex == INDEX_NONE)
+		// The native stand-in is ours alone, so keep it in step with each new world's numbering.
+		if (Desc->mItemIndex == INDEX_NONE || (Desc == Native && Desc->mItemIndex != Index))
 		{
 			HC_LOG("belt index for %s set to %d", *Desc->GetClass()->GetName(), Index);
 			Desc->mItemIndex = Index;

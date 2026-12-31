@@ -4,6 +4,11 @@
 
 A Satisfactory mod: a hand-held FICSMAS snow globe holding a live view of the world around you. Made for the FICSMAS Competition 2026 (Mod Creation).
 
+<p align="center">
+  <img src="docs/globe-view.png" width="45%" alt="Gift-wrapped factory and a candy cane seen inside the globe">
+  <img src="docs/globe-on-belt.png" width="52%" alt="Snow globes riding a conveyor belt">
+</p>
+
 ## Get it
 Finish the FICSMAS research tree in the MAM (the FICSMAS star is the last node). The recipe unlocks. Craft the globe at the Equipment Workshop from one each of snow, ornament bundle, wreath, star and bow.
 

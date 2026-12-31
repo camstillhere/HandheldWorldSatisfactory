@@ -13,6 +13,8 @@ class UHandheldRecipe : public UFGRecipe
 
 public:
 	UHandheldRecipe();
+	/** Points the product at the Blueprint item once mod content is loadable. */
+	void RefreshProduct();
 };
 
 /** MAM research that unlocks the snow globe recipe. */
@@ -33,4 +35,6 @@ namespace HandheldContent
 	/** Call now and then: grants the recipe when the final FICSMAS research is done. */
 	void UpdateUnlock(UWorld* World);
 	TSubclassOf<class UFGItemDescriptor> GetItemClass();
+	/** Gives both item classes a valid conveyor index, so a globe on a belt cannot crash the game. */
+	void EnsureBeltIndex();
 }

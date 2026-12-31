@@ -48,6 +48,14 @@ UHandheldRecipe::UHandheldRecipe()
 	}
 }
 
+void UHandheldRecipe::RefreshProduct()
+{
+	if (mProduct.Num() > 0)
+	{
+		mProduct[0].ItemClass = HandheldContent::GetItemClass();
+	}
+}
+
 UHandheldSchematic::UHandheldSchematic()
 {
 	mType = ESchematicType::EST_Custom;
@@ -96,6 +104,7 @@ void HandheldContent::RegisterForWorld(UWorld* World)
 	{
 		return;
 	}
+	GetMutableDefault<UHandheldRecipe>()->RefreshProduct();
 	Registry->RegisterSchematic(ModReference, UHandheldSchematic::StaticClass());
 	HC_LOG("registered schematic and recipe in %s", *World->GetName());
 }
@@ -129,6 +138,40 @@ void HandheldContent::UpdateUnlock(UWorld* World)
 
 TSubclassOf<UFGItemDescriptor> HandheldContent::GetItemClass()
 {
-	static TSubclassOf<UFGItemDescriptor> Cached = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
+	static TSubclassOf<UFGItemDescriptor> Cached;
+	if (!Cached)
+	{
+		Cached = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
+	}
 	return Cached ? Cached : TSubclassOf<UFGItemDescriptor>(UHandheldDescriptor::StaticClass());
+}
+
+void HandheldContent::EnsureBeltIndex()
+{
+	static TSubclassOf<UFGItemDescriptor> Gift;
+	if (!Gift)
+	{
+		Gift = LoadClass<UFGItemDescriptor>(nullptr, TEXT("/Game/FactoryGame/Events/Christmas/Parts/Desc_Gift.Desc_Gift_C"));
+	}
+	UFGItemDescriptor* Native = GetMutableDefault<UHandheldDescriptor>();
+	const TSubclassOf<UFGItemDescriptor> Item = GetItemClass();
+	UFGItemDescriptor* Blueprint = Item ? Item->GetDefaultObject<UFGItemDescriptor>() : Native;
+	// The belt renderer only indexes items it knows; fall back to the gift so ours is never -1.
+	int32 Index = Blueprint != Native ? Blueprint->mItemIndex : INDEX_NONE;
+	if (Index == INDEX_NONE && Gift)
+	{
+		Index = Gift->GetDefaultObject<UFGItemDescriptor>()->mItemIndex;
+	}
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+	for (UFGItemDescriptor* Desc : { Blueprint, Native })
+	{
+		if (Desc->mItemIndex == INDEX_NONE)
+		{
+			HC_LOG("belt index for %s set to %d", *Desc->GetClass()->GetName(), Index);
+			Desc->mItemIndex = Index;
+		}
+	}
 }

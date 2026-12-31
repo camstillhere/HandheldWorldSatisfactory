@@ -43,6 +43,7 @@ private:
 	float ZoomTarget = 1.f, ZoomMul = 1.f; // scroll / +- zoom of the radius shown
 	int32 SavedHotbar = -1;
 	FDelegateHandle WorldInitHandle;
+	FDelegateHandle TickStartHandle;
 	int32 LastUsePress = 0;      // copy of AHandheldTool::UsePressCount
 	int32 BaseDesign = 0;    // globe base design, F10 cycles
 

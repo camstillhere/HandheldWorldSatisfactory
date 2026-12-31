@@ -57,6 +57,14 @@ void FHandheldWorldModule::StartupModule()
 		HandheldContent::RegisterForWorld(World);
 	});
 
+	TickStartHandle = FWorldDelegates::OnWorldTickStart.AddLambda([](UWorld* World, ELevelTick, float)
+	{
+		if (World && World->IsGameWorld())
+		{
+			HandheldContent::EnsureBeltIndex();
+		}
+	});
+
 	IConsoleManager& CM = IConsoleManager::Get();
 	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.unlock"), TEXT("Unlock the snow globe research without the MAM."),
 		FConsoleCommandDelegate::CreateLambda([this]() { HandheldContent::GrantSchematic(FindPlayableWorld()); })));
@@ -88,6 +96,7 @@ void FHandheldWorldModule::StartupModule()
 void FHandheldWorldModule::ShutdownModule()
 {
 	FWorldDelegates::OnPostWorldInitialization.Remove(WorldInitHandle);
+	FWorldDelegates::OnWorldTickStart.Remove(TickStartHandle);
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	for (IConsoleObject* Cmd : Commands)
 	{

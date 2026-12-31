@@ -5,7 +5,7 @@
 A Satisfactory mod: a hand-held FICSMAS snow globe holding a live view of the world around you. Made for the FICSMAS Competition 2026 (Mod Creation).
 
 ## Get it
-Finish the FICSMAS research tree in the MAM (the FICSMAS star is the last node). The recipe unlocks and ADA has something to say about it. Craft the globe at the Equipment Workshop from one each of snow, ornament bundle, wreath, star and bow.
+Finish the FICSMAS research tree in the MAM (the FICSMAS star is the last node). The recipe unlocks. Craft the globe at the Equipment Workshop from one each of snow, ornament bundle, wreath, star and bow.
 
 ## Use
 | Control | What it does |

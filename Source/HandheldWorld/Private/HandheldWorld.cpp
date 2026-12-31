@@ -34,7 +34,7 @@ static TAutoConsoleVariable<float> CVarMouseTilt(TEXT("miniworld.mousetilt"), 0.
 static TAutoConsoleVariable<float> CVarTiltSign(TEXT("miniworld.tiltsign"), 1.f, TEXT("Flip to -1 if the tilt goes the wrong way."));
 static TAutoConsoleVariable<int32> CVarAutoHold(TEXT("miniworld.autohold"), 0, TEXT("1 = start held automatically after the world loads (debug)."));
 static TAutoConsoleVariable<int32> CVarDebugKeys(TEXT("miniworld.debugkeys"), 0, TEXT("1 = F7 hold / F8 use keys work without the tool (debug). F9 style always works."));
-static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 0, TEXT("1 = give the FICSMAS Miniature tool to the player if they do not have one."));
+static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 0, TEXT("1 = give the FICSMAS Snow Globe tool to the player if they do not have one."));
 static TAutoConsoleVariable<FString> CVarKeyHeld(TEXT("miniworld.key_held"), TEXT("F7"), TEXT("Key that holds/stows the miniature."));
 static TAutoConsoleVariable<FString> CVarKeyUse(TEXT("miniworld.key_use"), TEXT("F8"), TEXT("Key that starts/stops using (navigating) it."));
 static TAutoConsoleVariable<FString> CVarKeyBase(TEXT("miniworld.key_base"), TEXT("F10"), TEXT("Key that cycles the globe base design."));
@@ -78,7 +78,7 @@ void FHandheldWorldModule::StartupModule()
 			bForced = (State == EMiniState::NotHeld);
 			SetState(State == EMiniState::NotHeld ? EMiniState::Held : EMiniState::NotHeld, PC);
 		})));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.give"), TEXT("Give the FICSMAS Miniature tool to the player."),
+	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.give"), TEXT("Give the FICSMAS Snow Globe tool to the player."),
 		FConsoleCommandDelegate::CreateLambda([this]()
 		{
 			UWorld* W = FindPlayableWorld();

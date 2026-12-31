@@ -52,9 +52,9 @@ void AHandheldTool::HandleDefaultEquipmentActionEvent(EDefaultEquipmentAction Ac
 UHandheldDescriptor::UHandheldDescriptor()
 {
 	mEquipmentClass = AHandheldTool::StaticClass();
-	mDisplayName = FText::FromString(TEXT("FICSMAS Miniature"));
+	mDisplayName = FText::FromString(TEXT("FICSMAS Snow Globe"));
 	mDescription = FText::FromString(TEXT("A FICSMAS snow globe holding a live view of the world around you. Primary fire to step inside and navigate it."));
-	mAbbreviatedDisplayName = FText::FromString(TEXT("MINI"));
+	mAbbreviatedDisplayName = FText::FromString(TEXT("GLOBE"));
 	mStackSize = EStackSize::SS_ONE;
 	mForm = EResourceForm::RF_SOLID;
 	mCanBeDiscarded = true;

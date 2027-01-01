@@ -1,7 +1,7 @@
 """Creates the HandheldWorld materials (M_MiniColored, M_MiniView, M_MiniBase, M_MiniGlass, M_MiniSnow) in the plugin content."""
 import unreal
 
-ROOT = "/HandheldWorld/Materials"
+ROOT = "/ficsmas_snow_globe_handheld_map/Materials"
 
 def setp(obj, name, value):
     """set_editor_property that logs instead of aborting when a property name differs in this engine version."""

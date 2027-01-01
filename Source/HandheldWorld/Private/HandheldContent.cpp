@@ -16,7 +16,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogHandheldContent, Log, All);
 
 namespace
 {
-	const FName ModReference(TEXT("HandheldWorld"));
+	const FName ModReference(TEXT("ficsmas_snow_globe_handheld_map"));
 
 	TSubclassOf<UFGItemDescriptor> FindItem(const TCHAR* Path)
 	{
@@ -74,7 +74,7 @@ UHandheldSchematic::UHandheldSchematic()
 	mDisplayName = FText::FromString(TEXT("FICSMAS Snow Globe"));
 	mDescription = FText::FromString(TEXT("A keepsake snow globe holding a live view of your factory. Unlocked by the FICSMAS star. Craft it at the Equipment Workshop."));
 	mTechTier = 0;
-	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/HandheldWorld/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/ficsmas_snow_globe_handheld_map/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
 	if (Icon.Succeeded())
 	{
 		mSchematicIcon.SetResourceObject(Icon.Object);
@@ -203,7 +203,7 @@ void HandheldContent::UpdateUnlock(UWorld* World)
 TSubclassOf<UFGItemDescriptor> HandheldContent::GetItemClass()
 {
 	static UClass* Kept = nullptr;
-	const TSubclassOf<UFGItemDescriptor> Cached = LoadKept(Kept, TEXT("/HandheldWorld/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
+	const TSubclassOf<UFGItemDescriptor> Cached = LoadKept(Kept, TEXT("/ficsmas_snow_globe_handheld_map/Item/Desc_HandheldWorld.Desc_HandheldWorld_C"));
 	return Cached ? Cached : TSubclassOf<UFGItemDescriptor>(UHandheldDescriptor::StaticClass());
 }
 

@@ -21,6 +21,7 @@ The snow globe is a reward of the last FICSMAS research in the MAM (Giant FICSMA
 | Mouse | Turn the view and raise or lower it |
 | Right click | Zoom in a step, then wrap back out |
 | F10 | Cycle the three stand designs |
+| F11 | Show or hide the position marker |
 
 ## How it works
 A scene capture of the surroundings is shown on a flat disc inside a glass sphere. The stand tilts with the view. Snow is a small instanced-mesh simulation that rests on the floor and swirls when shaken.
@@ -28,7 +29,7 @@ A scene capture of the surroundings is shown on a flat disc inside a glass spher
 ## Build
 Requires the Satisfactory Mod Loader (SML) starter project, UE 5.6 CSS and Alpakit.
 
-1. Put this folder in `Mods/HandheldWorld` and build the editor target.
+1. Put this folder in `Mods/ficsmas_snow_globe_handheld_map` and build the editor target.
 2. Run each script below, in this order, on a fresh clone (generated assets are not checked in):
 
         UnrealEditor-Cmd.exe FactoryGame.uproject -run=pythonscript -script=<path to>/Tools/make_materials.py -unattended -NullRHI

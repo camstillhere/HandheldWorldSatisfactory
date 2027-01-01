@@ -38,6 +38,7 @@ static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 0, TEXT("1
 static TAutoConsoleVariable<FString> CVarKeyHeld(TEXT("miniworld.key_held"), TEXT("F7"), TEXT("Key that holds/stows the miniature."));
 static TAutoConsoleVariable<FString> CVarKeyUse(TEXT("miniworld.key_use"), TEXT("F8"), TEXT("Key that starts/stops using (navigating) it."));
 static TAutoConsoleVariable<FString> CVarKeyBase(TEXT("miniworld.key_base"), TEXT("F10"), TEXT("Key that cycles the globe base design."));
+static TAutoConsoleVariable<FString> CVarKeyMarker(TEXT("miniworld.key_marker"), TEXT("F11"), TEXT("Key that shows or hides the position marker."));
 
 namespace
 {
@@ -150,6 +151,7 @@ void FHandheldWorldModule::RebuildNow(UWorld* World)
 	}
 	A->SetActorHiddenInGame(State == EMiniState::NotHeld);
 	A->SetBaseDesign(BaseDesign);
+	A->SetMarkerVisible(bShowMarker);
 	if (APlayerController* PCtl = UGameplayStatics::GetPlayerController(World, 0))
 	{
 		FVector VL;
@@ -375,6 +377,15 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		if (State != EMiniState::NotHeld)
 		{
 			RebuildNow(World);
+		}
+	}
+
+	if (Pressed(PC, CVarKeyMarker.GetValueOnGameThread()))
+	{
+		bShowMarker = !bShowMarker;
+		if (AHandheldWorldActor* Shown = MiniActor.Get())
+		{
+			Shown->SetMarkerVisible(bShowMarker);
 		}
 	}
 

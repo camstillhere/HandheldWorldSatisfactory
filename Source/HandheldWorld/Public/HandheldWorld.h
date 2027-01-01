@@ -46,6 +46,7 @@ private:
 	FDelegateHandle TickStartHandle;
 	int32 LastUsePress = 0;      // copy of AHandheldTool::UsePressCount
 	int32 BaseDesign = 0;    // globe base design, F10 cycles
+	bool bShowMarker = true; // position marker in the globe, F11 toggles
 
 	// Navigation (in use)
 	FVector NavCenter = FVector::ZeroVector;

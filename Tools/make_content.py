@@ -1,7 +1,7 @@
 """Creates the Blueprint item class (so the conveyor system finds it) for the snow globe."""
 import unreal
 
-ROOT = "/HandheldWorld/Item"
+ROOT = "/ficsmas_snow_globe_handheld_map/Item"
 lib = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 

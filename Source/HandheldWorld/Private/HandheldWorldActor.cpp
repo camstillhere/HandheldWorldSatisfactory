@@ -136,11 +136,11 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 
 	if (!ViewMat)
 	{
-		ViewMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniView.M_MiniView"));
-		ColoredMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniColored.M_MiniColored"));
-		BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniBase.M_MiniBase"));
-		SnowMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniSnow.M_MiniSnow"));
-		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/HandheldWorld/Materials/M_MiniGlass.M_MiniGlass"));
+		ViewMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/ficsmas_snow_globe_handheld_map/Materials/M_MiniView.M_MiniView"));
+		ColoredMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/ficsmas_snow_globe_handheld_map/Materials/M_MiniColored.M_MiniColored"));
+		BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/ficsmas_snow_globe_handheld_map/Materials/M_MiniBase.M_MiniBase"));
+		SnowMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/ficsmas_snow_globe_handheld_map/Materials/M_MiniSnow.M_MiniSnow"));
+		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/ficsmas_snow_globe_handheld_map/Materials/M_MiniGlass.M_MiniGlass"));
 
 		ViewRT = NewObject<UTextureRenderTarget2D>(this);
 		ViewRT->InitCustomFormat(CaptureRes, CaptureRes, PF_B8G8R8A8, false);
@@ -526,4 +526,9 @@ void AHandheldWorldActor::TickEffects(float DeltaTime, float Bump)
 		Out.Add(FTransform(FQuat::Identity, P - BB.Origin * S, S));
 	}
 	SnowComp->BatchUpdateInstancesTransforms(0, Out, false, true, true);
+}
+
+void AHandheldWorldActor::SetMarkerVisible(bool bVisible)
+{
+	MarkerComp->SetVisibility(bVisible);
 }

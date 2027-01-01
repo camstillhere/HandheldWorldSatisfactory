@@ -2,7 +2,7 @@
 import os
 import unreal
 
-ROOT = "/HandheldWorld/Item"
+ROOT = "/ficsmas_snow_globe_handheld_map/Item"
 ICON_PNG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "icon.png"))
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 lib = unreal.EditorAssetLibrary

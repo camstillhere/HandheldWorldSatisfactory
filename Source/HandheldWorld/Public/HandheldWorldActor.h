@@ -31,6 +31,7 @@ public:
 
 	/** Chooses the globe base design (wraps around). */
 	void SetBaseDesign(int32 Design) { BaseDesign = Design; }
+	void SetMarkerVisible(bool bVisible);
 	static constexpr int32 NumBaseDesigns = 3;
 
 	/** Radius of the disc in actor-local units (after the last rebuild). */

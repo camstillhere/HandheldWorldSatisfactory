@@ -67,7 +67,7 @@ UHandheldDescriptor::UHandheldDescriptor()
 		mConveyorMesh = Globe.Object; // what the dropped item looks like
 	}
 
-	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/HandheldWorld/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/ficsmas_snow_globe_handheld_map/Item/IconDesc_HandheldWorld_256.IconDesc_HandheldWorld_256"));
 	if (Icon.Succeeded())
 	{
 		mSmallIcon = Icon.Object;

@@ -9,6 +9,12 @@ A Satisfactory mod: a hand-held FICSMAS snow globe holding a live view of the wo
   <img src="docs/globe-on-belt.png" width="52%" alt="Snow globes riding a conveyor belt">
 </p>
 
+## Download and install (Windows)
+1. Install the Satisfactory Mod Loader (SML) 3.12.1 or newer. The Satisfactory Mod Manager does this for you.
+2. Close the game.
+3. Download `ficsmas_snow_globe_handheld_map-manual-0.1.0.zip` from the [v0.1.0 release](https://github.com/camstillhere/HandheldWorldSatisfactory/releases/tag/v0.1.0).
+4. Unzip it into `Satisfactory\FactoryGame\Mods\`.
+
 ## Get it
 The snow globe is a reward of the last FICSMAS research in the MAM (Giant FICSMAS Tree: Upgrade 4, 500 stars), alongside the Wonder Star. If you already researched it, the recipe unlocks within half a minute of loading. Craft the globe at the Equipment Workshop from one each of snow, ornament bundle, wreath, star and bow.
 
@@ -25,6 +31,9 @@ The snow globe is a reward of the last FICSMAS research in the MAM (Giant FICSMA
 
 ## How it works
 A scene capture of the surroundings is shown on a flat disc inside a glass sphere. The stand tilts with the view. Snow is a small instanced-mesh simulation that rests on the floor and swirls when shaken.
+
+## AI Usage Transparency
+AI tools were used to help write the source code and the actual handheld item. All in-game 3D meshes come from the base game or are simple engine shapes.
 
 ## Build
 Requires the Satisfactory Mod Loader (SML) starter project, UE 5.6 CSS and Alpakit.

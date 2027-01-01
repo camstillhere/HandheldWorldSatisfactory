@@ -12,7 +12,7 @@ A Satisfactory mod: a hand-held FICSMAS snow globe holding a live view of the wo
 ## Download and install (Windows)
 1. Install the Satisfactory Mod Loader (SML) 3.12.1 or newer. The Satisfactory Mod Manager does this for you.
 2. Close the game.
-3. Download `ficsmas_snow_globe_handheld_map-manual-0.1.0.zip` from the [v0.1.0 release](https://github.com/camstillhere/HandheldWorldSatisfactory/releases/tag/v0.1.0).
+3. Download `ficsmas_snow_globe_handheld_map-manual-0.1.1.zip` from the [v0.1.1 release](https://github.com/camstillhere/HandheldWorldSatisfactory/releases/tag/v0.1.1).
 4. Unzip it into `Satisfactory\FactoryGame\Mods\`.
 
 ## Get it

@@ -12,9 +12,6 @@
 #include "HAL/PlatformTime.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
-#include "HAL/IConsoleManager.h"
-
-static TAutoConsoleVariable<float> CVarDiscRoll(TEXT("miniworld.discroll"), 90.f, TEXT("Roll of the picture inside the globe, degrees."));
 
 DEFINE_LOG_CATEGORY_STATIC(LogHandheldWorld, Log, All);
 #define MW_LOG(Fmt, ...) UE_LOG(LogHandheldWorld, Display, TEXT("MINIWORLD| " Fmt), ##__VA_ARGS__)
@@ -25,6 +22,7 @@ namespace
 	constexpr float FlakeSize = 0.8f;
 	constexpr float CaptureFov = 45.f;
 	constexpr float ObserverDistanceFactor = 2.75f;
+	constexpr float DiscRoll = 90.f; // turns the captured picture upright on the plane
 
 	void SetupInstanced(UInstancedStaticMeshComponent* C, USceneComponent* Root, int32 CustomFloats)
 	{
@@ -72,9 +70,6 @@ AHandheldWorldActor::AHandheldWorldActor()
 	DiscComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	DiscComp->SetCastShadow(false);
 	DiscComp->SetupAttachment(Root);
-	BaseComp = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Base"));
-	SetupInstanced(BaseComp, Root, 3);
-
 	MarkerComp = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Marker"));
 	SetupInstanced(MarkerComp, Root, 3);
 	SnowComp = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Snow"));
@@ -116,16 +111,7 @@ void AHandheldWorldActor::ResetSnow()
 	}
 }
 
-void AHandheldWorldActor::RespawnFlake(int32 i, const FVector& Down)
-{
-	const FVector Side = FVector::CrossProduct(Down, FVector(0.3f, 0.9f, 0.2f)).GetSafeNormal();
-	const FVector Side2 = FVector::CrossProduct(Down, Side).GetSafeNormal();
-	FlakePos[i] = -Down * MiniRadius * FMath::FRandRange(0.6f, 0.92f) + (Side * FMath::FRandRange(-1.f, 1.f) + Side2 * FMath::FRandRange(-1.f, 1.f)) * MiniRadius * 0.6f;
-	FlakeVel[i] = FVector::ZeroVector;
-	FlakeRest[i] = -1.f;
-}
-
-void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float /*MinMiniSize*/, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom)
+void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom)
 {
 	if (!World)
 	{
@@ -152,8 +138,6 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 		{
 			ViewMID = UMaterialInstanceDynamic::Create(ViewMat, this);
 			ViewMID->SetTextureParameterValue(TEXT("View"), ViewRT);
-			ViewMID->SetScalarParameterValue(TEXT("Level"), -1.0e7f);
-			ViewMID->SetScalarParameterValue(TEXT("Brightness"), 1.f);
 		}
 
 		UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -164,7 +148,6 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 		{
 			DiscComp->SetMaterial(0, ViewMID);
 		}
-		BaseComp->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
 		MarkerComp->SetStaticMesh(Cube);
 		SnowComp->SetStaticMesh(Ball ? Ball : Cube);
 		MW_LOG("assets: view=%s colored=%s glass=%s | plane=%s cube=%s", ViewMat ? TEXT("ok") : TEXT("MISSING"),
@@ -193,12 +176,7 @@ void AHandheldWorldActor::Rebuild(UWorld* World, const FVector& Center, float Ra
 	}
 	DiscComp->SetRelativeScale3D(FVector(2.f * PicR / 100.f));
 	DiscComp->SetRelativeLocation(FVector::ZeroVector);
-	DiscComp->SetRelativeRotation(FRotator(0.f, 0.f, CVarDiscRoll.GetValueOnGameThread()).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion());
-	if (ViewMID)
-	{
-		ViewMID->SetScalarParameterValue(TEXT("Holo"), 0.f);
-		ViewMID->SetScalarParameterValue(TEXT("Cull"), 0.f);
-	}
+	DiscComp->SetRelativeRotation(FRotator(0.f, 0.f, DiscRoll).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion());
 
 	MarkerComp->ClearInstances();
 	UStaticMesh* Cube = MarkerComp->GetStaticMesh();
@@ -465,7 +443,7 @@ void AHandheldWorldActor::TickEffects(float DeltaTime, float Bump)
 		MarkerComp->SetRelativeScale3D(FVector(F));
 		const FVector ToCam = GetActorQuat().UnrotateVector(PC->PlayerCameraManager->GetCameraLocation() - GetActorLocation()).GetSafeNormal();
 		const FQuat Face = FQuat::FindBetweenNormals(FVector(-1.f, 0.f, 0.f), ToCam);
-		const FQuat BaseRot = FRotator(0.f, 0.f, CVarDiscRoll.GetValueOnGameThread()).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion();
+		const FQuat BaseRot = FRotator(0.f, 0.f, DiscRoll).Quaternion() * FRotator(90.f, 0.f, 0.f).Quaternion();
 		DiscComp->SetRelativeRotation(Face * BaseRot);
 		MarkerComp->SetRelativeRotation(Face);
 	}

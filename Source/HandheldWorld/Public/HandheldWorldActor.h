@@ -24,7 +24,7 @@ public:
 	AHandheldWorldActor();
 
 	/** Re-capture around Center from an observer at the given yaw/pitch (degrees). */
-	void Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, float MinMiniSize, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom = 1.f);
+	void Rebuild(UWorld* World, const FVector& Center, float Radius, float Scale, const APawn* Player, float ObsYawDeg, float ObsPitchDeg, float Zoom = 1.f);
 
 	/** Per-frame effects: stand tilt, twinkle, snow movement. Bump is 0..1. */
 	void TickEffects(float DeltaTime, float Bump);
@@ -34,9 +34,6 @@ public:
 	void SetMarkerVisible(bool bVisible);
 	static constexpr int32 NumBaseDesigns = 3;
 
-	/** Radius of the disc in actor-local units (after the last rebuild). */
-	float GetMiniRadius() const { return MiniRadius; }
-
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> Root;
@@ -45,8 +42,6 @@ private:
 	TObjectPtr<UStaticMeshComponent> DiscComp;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> ViewMID;
-	UPROPERTY(Transient)
-	TObjectPtr<UInstancedStaticMeshComponent> BaseComp;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> MarkerComp;
 	UPROPERTY(Transient)
@@ -67,7 +62,6 @@ private:
 	TObjectPtr<UMaterialInterface> GlassMat;
 
 	void ResetSnow();
-	void RespawnFlake(int32 i, const FVector& Down);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> SnowMat;

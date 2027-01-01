@@ -17,26 +17,17 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"
-#include "FGInventoryComponent.h"
 #include "HandheldTool.h"
 #include "HandheldContent.h"
-#include "FGItemPickup_Spawnable.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMiniWorldModule, Log, All);
 #define MWM_LOG(Fmt, ...) UE_LOG(LogMiniWorldModule, Display, TEXT("MINIWORLD| " Fmt), ##__VA_ARGS__)
 
 static TAutoConsoleVariable<float> CVarRadiusMetres(TEXT("miniworld.radius"), 1000.f, TEXT("Radius of the miniature in metres."));
 static TAutoConsoleVariable<float> CVarScale(TEXT("miniworld.scale"), 2500.f, TEXT("Miniature scale as 1:N."));
-static TAutoConsoleVariable<float> CVarMinSize(TEXT("miniworld.minsize"), 0.4f, TEXT("Hide anything whose miniature bounding diameter is below this (cm)."));
 static TAutoConsoleVariable<float> CVarRefresh(TEXT("miniworld.refresh"), 0.5f, TEXT("Seconds between picture updates while held."));
 static TAutoConsoleVariable<float> CVarNavSpeed(TEXT("miniworld.navspeed"), 0.8f, TEXT("Navigation speed in radii per second while in use."));
 static TAutoConsoleVariable<float> CVarMouseTilt(TEXT("miniworld.mousetilt"), 0.35f, TEXT("Degrees of tilt per mouse count (negative inverts)."));
-static TAutoConsoleVariable<float> CVarTiltSign(TEXT("miniworld.tiltsign"), 1.f, TEXT("Flip to -1 if the tilt goes the wrong way."));
-static TAutoConsoleVariable<int32> CVarAutoHold(TEXT("miniworld.autohold"), 0, TEXT("1 = start held automatically after the world loads (debug)."));
-static TAutoConsoleVariable<int32> CVarDebugKeys(TEXT("miniworld.debugkeys"), 0, TEXT("1 = F7 hold / F8 use keys work without the tool (debug). F9 style always works."));
-static TAutoConsoleVariable<int32> CVarGrant(TEXT("miniworld.grant"), 0, TEXT("1 = give the FICSMAS Snow Globe tool to the player if they do not have one."));
-static TAutoConsoleVariable<FString> CVarKeyHeld(TEXT("miniworld.key_held"), TEXT("F7"), TEXT("Key that holds/stows the miniature."));
-static TAutoConsoleVariable<FString> CVarKeyUse(TEXT("miniworld.key_use"), TEXT("F8"), TEXT("Key that starts/stops using (navigating) it."));
 static TAutoConsoleVariable<FString> CVarKeyBase(TEXT("miniworld.key_base"), TEXT("F10"), TEXT("Key that cycles the globe base design."));
 static TAutoConsoleVariable<FString> CVarKeyMarker(TEXT("miniworld.key_marker"), TEXT("F11"), TEXT("Key that shows or hides the position marker."));
 
@@ -65,33 +56,6 @@ void FHandheldWorldModule::StartupModule()
 			HandheldContent::EnsureBeltIndex();
 		}
 	});
-
-	IConsoleManager& CM = IConsoleManager::Get();
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.unlock"), TEXT("Unlock the snow globe research without the MAM."),
-		FConsoleCommandDelegate::CreateLambda([this]() { HandheldContent::GrantSchematic(FindPlayableWorld()); })));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.rebuild"), TEXT("Rebuild the miniature now."),
-		FConsoleCommandDelegate::CreateLambda([this]() { RebuildNow(FindPlayableWorld()); })));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.hold"), TEXT("Hold or stow the miniature."),
-		FConsoleCommandDelegate::CreateLambda([this]()
-		{
-			UWorld* W = FindPlayableWorld();
-			APlayerController* PC = W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr;
-			bForced = (State == EMiniState::NotHeld);
-			SetState(State == EMiniState::NotHeld ? EMiniState::Held : EMiniState::NotHeld, PC);
-		})));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.give"), TEXT("Give the FICSMAS Snow Globe tool to the player."),
-		FConsoleCommandDelegate::CreateLambda([this]()
-		{
-			UWorld* W = FindPlayableWorld();
-			GiveTool(W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr);
-		})));
-	Commands.Add(CM.RegisterConsoleCommand(TEXT("miniworld.use"), TEXT("Start or stop navigating the miniature."),
-		FConsoleCommandDelegate::CreateLambda([this]()
-		{
-			UWorld* W = FindPlayableWorld();
-			APlayerController* PC = W ? UGameplayStatics::GetPlayerController(W, 0) : nullptr;
-			SetState(State == EMiniState::InUse ? EMiniState::Held : EMiniState::InUse, PC);
-		})));
 }
 
 void FHandheldWorldModule::ShutdownModule()
@@ -99,11 +63,6 @@ void FHandheldWorldModule::ShutdownModule()
 	FWorldDelegates::OnPostWorldInitialization.Remove(WorldInitHandle);
 	FWorldDelegates::OnWorldTickStart.Remove(TickStartHandle);
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
-	for (IConsoleObject* Cmd : Commands)
-	{
-		IConsoleManager::Get().UnregisterConsoleObject(Cmd);
-	}
-	Commands.Reset();
 }
 
 UWorld* FHandheldWorldModule::FindPlayableWorld() const
@@ -160,7 +119,7 @@ void FHandheldWorldModule::RebuildNow(UWorld* World)
 		ObsViewYaw = VR.Yaw;
 	}
 	A->Rebuild(World, NavCenter, CVarRadiusMetres.GetValueOnGameThread() * 100.f,
-		1.f / FMath::Max(CVarScale.GetValueOnGameThread(), 1.f), CVarMinSize.GetValueOnGameThread(), Pawn,
+		1.f / FMath::Max(CVarScale.GetValueOnGameThread(), 1.f), Pawn,
 		ObsViewYaw + SmYaw, SmPitch, ZoomMul);
 	LastBuildCenter = NavCenter;
 	LastRebuildAt = FPlatformTime::Seconds();
@@ -230,32 +189,6 @@ void FHandheldWorldModule::SetState(EMiniState NewState, APlayerController* PC)
 	}
 }
 
-void FHandheldWorldModule::GiveTool(APlayerController* PC)
-{
-	AFGCharacterPlayer* Char = PC ? Cast<AFGCharacterPlayer>(PC->GetPawn()) : nullptr;
-	UFGInventoryComponent* Inv = Char ? Char->GetInventory() : nullptr;
-	if (!Inv)
-	{
-		return;
-	}
-	const TSubclassOf<UFGItemDescriptor> Desc = HandheldContent::GetItemClass();
-	if (Inv->HasItems(Desc, 1))
-	{
-		MWM_LOG("player already has the miniature tool");
-		return;
-	}
-	const FInventoryStack Stack(1, Desc);
-	const int32 Added = Inv->AddStack(Stack, false);
-	MWM_LOG("gave the miniature tool to the player (added=%d)", Added);
-	if (Added <= 0)
-	{
-		// Inventory is full: drop it at the player's feet instead so it can be picked up.
-		const FVector Feet = Char->GetActorLocation() + Char->GetActorForwardVector() * 120.f;
-		AFGItemPickup_Spawnable::CreateItemDrop(Char->GetWorld(), Stack, Feet, FRotator::ZeroRotator);
-		MWM_LOG("inventory full: dropped the miniature tool on the ground in front of the player");
-	}
-}
-
 float FHandheldWorldModule::UpdateBump(APlayerController* PC, float DeltaTime)
 {
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -304,13 +237,10 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		TrackedWorld = World;
 		WorldSeenAt = Now;
 		State = EMiniState::NotHeld;
-		bForced = false;
-		bGranted = false;
 		LastUsePress = AHandheldTool::UsePressCount;
 		MiniActor.Reset();
 		bHavePrev = false;
 		MWM_LOG("playable world detected: %s", *World->GetName());
-
 
 		return true;
 	}
@@ -324,27 +254,14 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		NextUnlockCheck = Now + 2.0;
 		HandheldContent::UpdateUnlock(World);
 	}
-	if (!bGranted && CVarGrant.GetValueOnGameThread() != 0)
-	{
-		bGranted = true; // once per world
-		GiveTool(PC);
-	}
-	if (CVarAutoHold.GetValueOnGameThread() != 0 && WorldSeenAt > 0.0 && !MiniActor.IsValid() && State == EMiniState::NotHeld)
-	{
-		WorldSeenAt = -1.0; // only auto-hold once per world
-		bForced = true;
-		SetState(EMiniState::Held, PC);
-	}
-
 	// The tool: held while it is the equipped arms item; primary fire toggles the navigator layer.
 	const AFGCharacterPlayer* Char = Cast<AFGCharacterPlayer>(Pawn);
 	const bool bToolEquipped = Char && Cast<AHandheldTool>(Char->GetEquipmentInSlot(EEquipmentSlot::ES_ARMS)) != nullptr;
 	if (bToolEquipped && State == EMiniState::NotHeld)
 	{
-		bForced = false;
 		SetState(EMiniState::Held, PC);
 	}
-	else if (!bToolEquipped && State != EMiniState::NotHeld && !bForced)
+	else if (!bToolEquipped && State != EMiniState::NotHeld)
 	{
 		SetState(EMiniState::NotHeld, PC);
 	}
@@ -357,19 +274,6 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		}
 	}
 
-	// Debug keys. F7/F8 only with miniworld.debugkeys 1.
-	if (CVarDebugKeys.GetValueOnGameThread() != 0)
-	{
-		if (Pressed(PC, CVarKeyHeld.GetValueOnGameThread()))
-		{
-			bForced = (State == EMiniState::NotHeld);
-			SetState(State == EMiniState::NotHeld ? EMiniState::Held : EMiniState::NotHeld, PC);
-		}
-		if (Pressed(PC, CVarKeyUse.GetValueOnGameThread()))
-		{
-			SetState(State == EMiniState::InUse ? EMiniState::Held : EMiniState::InUse, PC);
-		}
-	}
 	if (Pressed(PC, CVarKeyBase.GetValueOnGameThread()))
 	{
 		BaseDesign = (BaseDesign + 1) % AHandheldWorldActor::NumBaseDesigns;
@@ -530,7 +434,7 @@ bool FHandheldWorldModule::Tick(float DeltaTime)
 		Loc += Pawn->GetVelocity() * DeltaTime; // the sampled pose is a frame old; lead by one frame of travel
 	}
 	// Map "up" on screen = the direction you are facing (turned by the globe spin while navigating).
-	const FQuat Tilt = FRotator(PoseTilt * CVarTiltSign.GetValueOnGameThread(), 0.f, 0.f).Quaternion();
+	const FQuat Tilt = FRotator(PoseTilt, 0.f, 0.f).Quaternion();
 	A->SetActorLocationAndRotation(Loc, Cam * Tilt);
 	A->SetActorScale3D(FVector(PoseScale));
 	A->TickEffects(DeltaTime, Bump);

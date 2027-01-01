@@ -172,21 +172,6 @@ void HandheldContent::RegisterForWorld(UWorld* World)
 	HC_LOG("registered schematic and recipe in %s", *World->GetName());
 }
 
-void HandheldContent::GrantSchematic(UWorld* World)
-{
-	AFGSchematicManager* Manager = World ? AFGSchematicManager::Get(World) : nullptr;
-	AFGCharacterPlayer* Char = World ? Cast<AFGCharacterPlayer>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr;
-	if (Manager && Char)
-	{
-		Manager->GiveAccessToSchematic(UHandheldSchematic::StaticClass(), Char);
-		HC_LOG("schematic granted");
-	}
-	else
-	{
-		HC_LOG("grant failed: manager=%d player=%d", Manager != nullptr, Char != nullptr);
-	}
-}
-
 void HandheldContent::UpdateUnlock(UWorld* World)
 {
 	AddStarReward();

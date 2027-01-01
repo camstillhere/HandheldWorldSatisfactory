@@ -31,7 +31,6 @@ public:
 namespace HandheldContent
 {
 	void RegisterForWorld(UWorld* World);
-	void GrantSchematic(UWorld* World);
 	/** Call now and then: grants the recipe to saves that had already researched the FICSMAS star. */
 	void UpdateUnlock(UWorld* World);
 	TSubclassOf<class UFGItemDescriptor> GetItemClass();

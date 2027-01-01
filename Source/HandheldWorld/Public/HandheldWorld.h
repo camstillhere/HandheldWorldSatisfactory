@@ -27,10 +27,8 @@ private:
 	void RebuildNow(UWorld* World);
 	void SetState(EMiniState NewState, APlayerController* PC);
 	float UpdateBump(APlayerController* PC, float DeltaTime);
-	void GiveTool(APlayerController* PC);
 
 	FTSTicker::FDelegateHandle TickHandle;
-	TArray<IConsoleObject*> Commands;
 
 	TWeakObjectPtr<UWorld> TrackedWorld;
 	TWeakObjectPtr<AHandheldWorldActor> MiniActor;
@@ -38,9 +36,7 @@ private:
 	double LastRebuildAt = 0.0;
 
 	EMiniState State = EMiniState::NotHeld;
-	bool bForced = false;        // held via debug key/command rather than by equipping the tool
-	bool bGranted = false;       // the tool item was handed to the player this world
-	float ZoomTarget = 1.f, ZoomMul = 1.f; // scroll / +- zoom of the radius shown
+	float ZoomTarget = 1.f, ZoomMul = 1.f; // right click zoom of the radius shown
 	int32 SavedHotbar = -1;
 	FDelegateHandle WorldInitHandle;
 	FDelegateHandle TickStartHandle;
